@@ -1,0 +1,90 @@
+# Ten Thousand
+
+A browser version of the dice game **Ten Thousand**. It has six animated 3D dice with sound effects, all pointers, busts, a final round, and optional computer opponents.
+
+Everything is plain HTML, CSS and JavaScript. There is no build step, no npm and no ES modules, so you can open `index.html` straight from disk (`file://`) or host it on GitHub Pages.
+
+## Playing
+
+- Open `index.html` in a browser.
+- Scoring dice are called pointers, and non-scoring dice are dimmed.
+- With nothing selected, **Roll** keeps every scoring die and rolls the rest, and **Bank** banks them all.
+- Selecting is exclusionary: once you click dice, only the selected dice are kept and the others are rolled again.
+- Dice that only score as part of a group select together. Clicking one of three 3s selects all three, clicking any die of a straight selects the whole straight, and clicking one of them again deselects the group. Dice that score on their own (1s and 5s) are picked one at a time, so one of three 5s can be kept by itself.
+- **Bank** adds your turn total to your score.
+- Keyboard: `1`–`6` toggle dice, `R` roll, `B` bank.
+- The speaker icon in the header mutes and unmutes the sound effects. The setting is remembered.
+
+Each game has 1–6 players, and any of them can be a computer. People default to "Player 1", "Player 2" and so on. Ticking Computer swaps a default name for a random one from a name pool, never one already used by another player. Names you type yourself are left alone. You can also choose the target (2,500 / 5,000 / 10,000), the opening minimum, and how fast the computer plays.
+
+## Scoring
+
+| Combination | Points |
+|---|---|
+| Single 1 | 100 |
+| Single 5 | 50 |
+| Three 1s | 1,000 |
+| Three of a kind (2–6) | face × 100 |
+| Four of a kind | face × 100 + 50 |
+| Five of a kind | face × 100 + 50 + 50 |
+| Six of a kind | 10,000 |
+| Straight 1–6 | 2,000 |
+
+Three pairs don't score (that's Farkle, not Ten Thousand). Four and five 1s aren't special: three 1s score 1,000, and each extra 1 is a single 1 worth 100, so four 1s score 1,100.
+
+- You must set aside at least one scoring die after every roll.
+- If a roll has no scoring dice, you bust and lose the turn's points.
+- **All pointers:** if every die in a roll scores, set them all aside and roll all six again to keep building the turn. The banner appears on the roll where it happens.
+- When someone reaches the target, every other player gets one final turn. The highest score wins.
+
+## Saving
+
+The game is saved to `localStorage` after every action:
+
+- `tenthousand.session.v1`: the game in progress, including dice on the table and your current selection. Reload or close the tab and you pick up exactly where you left off.
+- `tenthousand.records.v1`: finished games, used for the Records screen (biggest single turn, fewest turns to the target in solo games, player standings, recent games).
+- `tenthousand.settings.v1`: the last game setup.
+- `tenthousand.sound.v1`: whether sound is on.
+
+Keys are prefixed so they don't collide with other projects on the same `username.github.io` origin.
+
+## Sound effects
+
+The sounds are MP3 files in `sounds/`, played with `<audio>` elements so they also work from `file://`:
+
+| File | When it plays |
+|---|---|
+| `roll-1.mp3` … `roll-6.mp3` | a roll: a real recording of that many six-sided dice being thrown |
+| `pass.mp3` | the dice pass to the next player: the dice being scooped up |
+| `bust.mp3` | a roll with no scoring dice: a short thunk |
+| `pointers.mp3` | a roll where every die scores: a quick rising chime |
+
+The dice recordings come from two free CC0 packs, listed in [sounds/CREDITS.md](sounds/CREDITS.md). `tools/build-sounds.py` turns them into these files. It trims each clip, lines up the first impact with the on-screen landing, evens out the volume, and synthesizes the bust sound and the all-pointers chime. To rebuild, download both zips and run:
+
+```
+python tools/build-sounds.py "SFX Pack - Rolling Dice.zip" kenney_casino-audio.zip
+```
+
+The script needs ffmpeg. `--synth-only` rebuilds just the two synthesized sounds, without the zips. You can also replace any file with your own recording of the same name. Browsers block audio until the page gets its first click or key press, so a computer turn right after loading is silent until you interact.
+
+## Deploying to GitHub Pages
+
+Push the repo, then go to **Settings → Pages** and choose **Deploy from a branch**, with `main` and `/ (root)`. No build is needed.
+
+## Files
+
+```
+index.html        page markup and dialogs
+css/style.css     layout, felt table, 3D dice, animations
+js/scoring.js     scoring rules (TenK.Scoring)
+js/game.js        game state machine (TenK.Game)
+js/ai.js          computer player (TenK.AI)
+js/storage.js     localStorage persistence (TenK.Storage)
+js/dice.js        3D dice and roll animation (TenK.Dice)
+js/sound.js       sound effect playback and mute (TenK.Sound)
+js/app.js         UI wiring, rendering, CPU turns
+sounds/           sound effect MP3 files and their credits
+tools/build-sounds.py  rebuilds sounds/ from the source packs (not needed to run the game)
+```
+
+The scripts load in that order as classic `<script>` tags and share one global, `window.TenK`.

@@ -1,0 +1,873 @@
+/*
+ * Ten Thousand: UI wiring.
+ * Renders the state from TenK.Game, handles input, drives CPU turns and
+ * saves after every change so a game can be resumed after closing the tab.
+ */
+(function (TenK) {
+  'use strict';
+
+  var S = TenK.Scoring, G = TenK.Game, Store = TenK.Storage, Dice = TenK.Dice, AI = TenK.AI, Sound = TenK.Sound;
+  var CPU_DELAY = { relaxed: 1400, normal: 900, fast: 420 };
+  var fmt = G.fmt;
+
+  var state = null;
+  var animating = false;
+  var cpuTimer = null;
+  var renderedRollId = null;
+  var dieEls = [];
+  var bannerTimer = null, toastTimer = null, savedTimer = null;
+
+  function $(id) { return document.getElementById(id); }
+  function h(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  function rng() {
+    if (window.crypto && window.crypto.getRandomValues) {
+      var a = new Uint32Array(1);
+      window.crypto.getRandomValues(a);
+      return a[0] / 4294967296;
+    }
+    return Math.random();
+  }
+
+  function isHumanTurn() { return !!state && !state.over && !G.current(state).cpu; }
+  function canInteract() { return isHumanTurn() && !animating; }
+  function dialogOpen() { return !!document.querySelector('dialog[open]'); }
+
+  // ---------------------------------------------------------------- persistence
+
+  function persist() {
+    if (!state) return;
+    var ok = Store.saveSession(state);
+    var s = $('saved');
+    s.textContent = ok ? 'Saved' : 'Not saved';
+    s.classList.toggle('error', !ok);
+    s.classList.add('show');
+    clearTimeout(savedTimer);
+    savedTimer = setTimeout(function () { s.classList.remove('show'); }, 1200);
+  }
+
+  // ---------------------------------------------------------------- feedback
+
+  function toast(msg) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2600);
+  }
+
+  function banner(text, kind) {
+    var b = $('table-banner');
+    b.textContent = text;
+    b.className = 'table-banner ' + kind;
+    void b.offsetWidth;
+    b.classList.add('show');
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(function () { b.classList.remove('show'); }, 1700);
+  }
+
+  // The bust banner is part of the turn state: it stays up for the whole bust
+  // phase (including after a reload) and clears once the dice are passed.
+  function renderBanner() {
+    var b = $('table-banner');
+    var busted = !!state && !state.over && state.turn.phase === 'bust' && !animating;
+    var showing = b.classList.contains('bust') && b.classList.contains('show');
+    if (busted && !showing) {
+      clearTimeout(bannerTimer);
+      b.textContent = 'Bust!';
+      b.className = 'table-banner bust';
+      void b.offsetWidth;
+      b.classList.add('show');
+    } else if (!busted && b.classList.contains('bust')) {
+      b.className = 'table-banner';
+    }
+  }
+
+  // ---------------------------------------------------------------- rendering
+
+  function render(opts) {
+    opts = opts || {};
+    renderScoreboard();
+    var duration = renderTable(!!opts.animate);
+    renderTurnInfo();
+    renderKept();
+    renderControls();
+    renderLog();
+    renderBanner();
+    return duration;
+  }
+
+  function renderScoreboard() {
+    var sb = $('scoreboard');
+    sb.innerHTML = '';
+    if (!state) { $('target-info').textContent = 'No game in progress.'; return; }
+
+    $('target-info').textContent = 'First to ' + fmt(state.target) + ' · ' +
+      (state.entry ? fmt(state.entry) + ' to get on the board' : 'no opening minimum');
+
+    var max = 0;
+    state.players.forEach(function (p) { if (p.score > max) max = p.score; });
+
+    state.players.forEach(function (p, i) {
+      var li = h('li', 'player');
+      if (!state.over && i === state.current) li.classList.add('current');
+      if (state.over && state.winners.indexOf(i) >= 0) li.classList.add('winner');
+      if (!state.over && p.score === max && max > 0) li.classList.add('leader');
+
+      var top = h('div', 'player-top');
+      var name = h('span', 'player-name', p.name);
+      if (p.cpu) name.appendChild(h('span', 'badge', 'CPU'));
+      top.appendChild(name);
+      top.appendChild(h('span', 'player-score', fmt(p.score)));
+      li.appendChild(top);
+
+      var bar = h('div', 'bar');
+      var fill = h('div', 'bar-fill');
+      fill.style.width = Math.min(100, (p.score / state.target) * 100) + '%';
+      bar.appendChild(fill);
+      li.appendChild(bar);
+
+      var notes = [];
+      if (!p.onBoard) notes.push('Not on the board yet');
+      if (state.finalRound) {
+        if (state.finalRound.trigger === i) notes.push('Reached ' + fmt(state.target));
+        else if (state.finalRound.remaining.indexOf(i) >= 0) notes.push('Final turn pending');
+        else if (!state.over) notes.push('Done');
+      }
+      notes.push(p.turns + (p.turns === 1 ? ' turn' : ' turns'));
+      if (p.busts) notes.push(p.busts + (p.busts === 1 ? ' bust' : ' busts'));
+      li.appendChild(h('div', 'player-notes', notes.join(' · ')));
+      sb.appendChild(li);
+    });
+  }
+
+  function emptyTableMessage() {
+    if (!state) return 'Start a new game to play.';
+    if (state.over) return 'Game over.';
+    var p = G.current(state);
+    return p.cpu ? p.name + ' is about to roll…' : p.name + ', roll the dice!';
+  }
+
+  function renderTable(animate) {
+    var table = $('table');
+    var empty = $('table-empty');
+    var t = state ? state.turn : null;
+    var duration = 0;
+
+    if (!t || !t.dice.length) {
+      if (renderedRollId !== 'empty') {
+        table.innerHTML = '';
+        dieEls = [];
+        renderedRollId = 'empty';
+      }
+      table.classList.remove('invalid', 'busted');
+      empty.textContent = emptyTableMessage();
+      empty.hidden = false;
+      return 0;
+    }
+    empty.hidden = true;
+
+    if (renderedRollId !== t.rollId) {
+      table.innerHTML = '';
+      dieEls = t.dice.map(function (v, i) {
+        var d = Dice.create(v, i, t.rollId);
+        d.addEventListener('click', onDieClick);
+        table.appendChild(d);
+        return d;
+      });
+      renderedRollId = t.rollId;
+      if (animate) duration = Dice.roll(dieEls, t.dice);
+    }
+
+    var sel = G.selection(state);
+    var live = t.phase === 'rolled' && !animating;
+    var mask = live ? S.scoringMask(t.dice) : null;
+    var interactive = live && canInteract();
+    dieEls.forEach(function (d, i) {
+      var on = t.selected.indexOf(i) >= 0;
+      d.classList.toggle('selected', on);
+      d.setAttribute('aria-pressed', on ? 'true' : 'false');
+      d.classList.toggle('dead', !!mask && !mask[i]);
+      d.classList.toggle('locked', !interactive);
+      d.tabIndex = interactive ? 0 : -1;
+    });
+    table.classList.toggle('invalid', live && !sel.valid && !sel.empty);
+    table.classList.toggle('busted', t.phase === 'bust' && !animating);
+    table.classList.toggle('cpu', !!state && !state.over && G.current(state).cpu);
+    return duration;
+  }
+
+  function renderTurnInfo() {
+    var tp = $('turn-points'), sp = $('sel-points'), bt = $('bank-total'), status = $('status');
+    if (!state) {
+      tp.textContent = sp.textContent = bt.textContent = '0';
+      status.textContent = 'Welcome! Start a new game to play.';
+      status.className = 'status';
+      return;
+    }
+    var t = state.turn, p = G.current(state);
+    var sel = G.selection(state);
+    var k = G.keep(state);          // what Roll / Bank would set aside (all scoring dice when nothing is picked)
+    var settled = !animating;
+
+    tp.textContent = fmt(t.points);
+    $('sel-label').textContent = (t.phase === 'rolled' && settled && k.auto) ? 'All scoring' : 'Selected';
+    if (t.phase === 'rolled' && settled) {
+      sp.textContent = k.valid ? fmt(k.score) : '0';   // an invalid selection shows a red 0
+      sp.parentNode.classList.toggle('bad', !k.valid);
+    } else {
+      sp.textContent = '0';
+      sp.parentNode.classList.remove('bad');
+    }
+    bt.textContent = fmt(t.points + (settled && k.valid ? k.score : 0));
+
+    // On a bust the turn's points are gone: strike them out and show nothing to bank.
+    var busted = t.phase === 'bust' && settled;
+    tp.parentNode.classList.toggle('lost', busted && t.points > 0);
+    bt.parentNode.classList.toggle('bad', busted);
+    if (busted) bt.textContent = '0';
+
+    var cls = 'status';
+    var msg;
+    var who = p.name;
+    var prefix = state.finalRound && !state.over ? 'Final round: ' : '';
+
+    if (state.over) {
+      var names = state.winners.map(function (i) { return state.players[i].name; });
+      if (state.players.length === 1) msg = names[0] + ' reached ' + fmt(state.target) + ' in ' + state.players[0].turns + ' turns!';
+      else msg = G.winsText(names) + ' with ' + fmt(state.players[state.winners[0]].score) + '!';
+      cls += ' win';
+    } else if (animating) {
+      msg = who + ' is rolling…';
+    } else if (t.phase === 'ready') {
+      msg = prefix + (p.cpu ? who + ' is up.' : G.possessive(who) + ' turn. Roll the dice!');
+    } else if (t.phase === 'bust') {
+      msg = 'Bust! No scoring dice' + (t.points ? ', so ' + fmt(t.points) + ' points are lost.' : '.') +
+        (p.cpu ? '' : ' Pass the dice to end your turn.');
+      cls += ' bad';
+    } else if (p.cpu) {
+      msg = prefix + who + ' is thinking…';
+    } else if (sel.empty && G.allPointers(state)) {
+      msg = prefix + 'All pointers! Every die scores, so roll all six again' +
+        (G.bankInfo(state).ok ? ' or bank ' + fmt(t.points + k.score) : '') + '.';
+      cls += ' pointers';
+    } else if (sel.empty) {
+      msg = prefix + 'Roll to keep every scoring die, or click dice to pick which to keep.';
+    } else if (!sel.valid) {
+      msg = 'That selection includes dice that don’t score.';
+      cls += ' bad';
+    } else {
+      var left = G.nextRollCount(state);
+      var rollText = left === 6 && t.dice.length === t.selected.length ? 'all six again' : left + (left === 1 ? ' die' : ' dice');
+      msg = G.bankInfo(state).ok
+        ? 'Bank ' + fmt(t.points + sel.score) + ', or roll ' + rollText + '.'
+        : 'Roll ' + rollText + ' to keep building your turn.';
+    }
+    status.textContent = msg;
+    status.className = cls;
+  }
+
+  function renderKept() {
+    var k = $('kept');
+    k.innerHTML = '';
+    var t = state ? state.turn : null;
+    if (!t || !t.kept.length) {
+      k.appendChild(h('span', 'muted small-text', 'Dice you set aside appear here.'));
+      return;
+    }
+    t.kept.forEach(function (v) { k.appendChild(Dice.mini(v)); });
+  }
+
+  function renderControls() {
+    var roll = $('btn-roll'), bank = $('btn-bank'), hint = $('hint');
+    hint.textContent = '';
+    if (!state) {
+      roll.textContent = 'New game';
+      roll.disabled = false;
+      bank.textContent = 'Bank';
+      bank.disabled = true;
+      return;
+    }
+    var t = state.turn;
+    var human = canInteract();
+
+    if (state.over) {
+      roll.textContent = 'Play again';
+      roll.disabled = false;
+    } else if (t.phase === 'bust') {
+      roll.textContent = 'Pass the dice';
+      roll.disabled = !human;
+    } else if (t.phase === 'ready') {
+      roll.textContent = 'Roll 6 dice';
+      roll.disabled = !human;
+    } else {
+      var k = G.keep(state);
+      var left = G.nextRollCount(state);
+      if (!k.valid) roll.textContent = 'Keep & roll';
+      else if (k.indices.length === t.dice.length) roll.textContent = 'Keep all & roll 6';
+      else roll.textContent = (k.auto ? 'Keep scoring & roll ' : 'Keep & roll ') + left;
+      roll.disabled = !human || !G.canRoll(state);
+    }
+
+    var info = G.bankInfo(state);
+    bank.textContent = (t.phase === 'rolled' && info.total) ? 'Bank ' + fmt(info.total) : 'Bank';
+    bank.disabled = !human || !info.ok;
+
+    if (human && t.phase === 'rolled' && !info.ok && info.reason) {
+      hint.textContent = info.reason;
+    }
+  }
+
+  function renderLog() {
+    var ol = $('log');
+    ol.innerHTML = '';
+    if (!state) return;
+    for (var i = state.log.length - 1; i >= 0; i--) {
+      var e = state.log[i];
+      var li = h('li', 'log-' + (e.kind || 'plain'), e.text);
+      if (e.detail) li.appendChild(h('span', 'log-detail', e.detail));
+      ol.appendChild(li);
+    }
+  }
+
+  // ---------------------------------------------------------------- actions
+
+  function doRoll() {
+    var res = G.roll(state, rng);
+    if (!res) return;
+    Sound.play('roll-' + state.turn.dice.length);
+    persist();
+    animating = true;
+    var duration = render({ animate: true });
+    setTimeout(function () {
+      animating = false;
+      render();
+      // The bust banner itself comes from render(), so it also survives a reload.
+      if (res.bust) Sound.play('bust');
+      else if (res.allPointers) { banner('All pointers!', 'pointers'); Sound.play('pointers'); }
+      scheduleCpu();
+    }, duration);
+  }
+
+  function doBank() {
+    var res = G.bank(state);
+    if (!res) return;
+    toast(res.player + ' banked ' + fmt(res.banked) + '.');
+    if (!state.over) Sound.play('pass');
+    afterTurnChange();
+    if (res.finalTriggered) banner('Final round!', 'final');
+  }
+
+  function doEndBust() {
+    if (!G.endBust(state)) return;
+    if (!state.over) Sound.play('pass');
+    afterTurnChange();
+  }
+
+  function afterTurnChange() {
+    if (state.over && !state.recorded) {
+      Store.addGame(G.summary(state));
+      state.recorded = true;
+    }
+    persist();
+    render();
+    if (state.over) showGameOver();
+    else scheduleCpu();
+  }
+
+  function onRoll() {
+    if (!state) { openNewGame(); return; }
+    if (state.over) { rematch(); return; }
+    if (!canInteract()) return;
+    if (state.turn.phase === 'bust') doEndBust();
+    else doRoll();
+  }
+
+  function onBank() {
+    if (!canInteract()) return;
+    doBank();
+  }
+
+  function onDieClick(e) {
+    if (!canInteract()) return;
+    var i = Number(e.currentTarget.dataset.index);
+    if (G.toggle(state, i)) { persist(); render(); }
+  }
+
+  // ---------------------------------------------------------------- CPU
+
+  function sameSet(a, b) {
+    if (a.length !== b.length) return false;
+    for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+    return true;
+  }
+
+  function scheduleCpu(delay) {
+    clearTimeout(cpuTimer);
+    cpuTimer = null;
+    if (!state || state.over || animating || !G.current(state).cpu) return;
+    var d = delay != null ? delay : (CPU_DELAY[state.cpuSpeed] || CPU_DELAY.normal);
+    cpuTimer = setTimeout(cpuStep, d);
+  }
+
+  function cpuStep() {
+    cpuTimer = null;
+    if (!state || state.over || animating || !G.current(state).cpu) return;
+    if (document.getElementById('dlg-new').open) { scheduleCpu(); return; }  // pause while setting up a game
+    var t = state.turn;
+    if (t.phase === 'ready') { doRoll(); return; }
+    if (t.phase === 'bust') { doEndBust(); return; }
+    if (t.phase === 'rolled') {
+      var d = AI.decide(state);
+      var wanted = d.selected.slice().sort(function (a, b) { return a - b; });
+      if (!sameSet(wanted, t.selected)) {
+        G.setSelection(state, wanted);   // show the choice first, act on the next step
+        persist();
+        render();
+        scheduleCpu();
+        return;
+      }
+      if (d.action === 'bank' && G.bankInfo(state).ok) doBank();
+      else doRoll();
+    }
+  }
+
+  // ---------------------------------------------------------------- new game dialog
+
+  // Names for computer players. Picks avoid names already used in the other boxes.
+  var CPU_NAMES = [
+    'Ada', 'Bea', 'Bruno', 'Cleo', 'Clyde', 'Dot', 'Earl', 'Edna', 'Faye', 'Floyd',
+    'Gus', 'Gwen', 'Hank', 'Hazel', 'Ike', 'Ivy', 'June', 'Kit', 'Lola', 'Lou',
+    'Mabel', 'Milo', 'Moe', 'Ned', 'Nell', 'Opal', 'Otis', 'Pip', 'Quinn', 'Rita',
+    'Rosie', 'Ruby', 'Sal', 'Stan', 'Tess', 'Vera', 'Vern', 'Walt', 'Wren', 'Zeke'
+  ];
+
+  function humanDefault(i) { return 'Player ' + (i + 1); }
+
+  /** taken: lower-cased names to avoid. */
+  function pickCpuName(taken) {
+    var free = CPU_NAMES.filter(function (n) { return !taken[n.toLowerCase()]; });
+    var pool = free.length ? free : CPU_NAMES;
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  function isPoolName(name) {
+    var n = String(name || '').trim().toLowerCase();
+    return CPU_NAMES.some(function (c) { return c.toLowerCase() === n; });
+  }
+
+  /** A name the game filled in (not one the player typed), so the Computer toggle may swap it. */
+  function isDefaultName(name) {
+    var n = String(name || '').trim();
+    if (!n) return true;
+    // "Computer" / "You" were the defaults in earlier versions; treat saved ones as defaults too.
+    if (/^player \d+$/i.test(n) || /^computer( \d+)?$/i.test(n) || /^you$/i.test(n)) return true;
+    return isPoolName(n);
+  }
+
+  function defaultSetup() {
+    return {
+      players: [{ name: humanDefault(0), cpu: false }, { name: pickCpuName({ 'player 1': true }), cpu: true }],
+      target: 10000, entry: 750, cpuSpeed: 'normal'
+    };
+  }
+
+  function currentSetup() {
+    if (state) {
+      return {
+        players: state.players.map(function (p) { return { name: p.name, cpu: p.cpu }; }),
+        target: state.target, entry: state.entry, cpuSpeed: state.cpuSpeed
+      };
+    }
+    var saved = Store.loadSettings();
+    return saved && Array.isArray(saved.players) && saved.players.length ? saved : defaultSetup();
+  }
+
+  function readPlayerRows() {
+    return Array.prototype.map.call(document.querySelectorAll('#ng-players .ng-row'), function (row) {
+      var input = row.querySelector('input[type=text]');
+      return { name: input.value, cpu: row.querySelector('input[type=checkbox]').checked, auto: input.dataset.auto === '1' };
+    });
+  }
+
+  /** Lower-cased names in every name box except `except`. */
+  function namesInOtherRows(except) {
+    var taken = {};
+    Array.prototype.forEach.call(document.querySelectorAll('#ng-players input[type=text]'), function (input) {
+      var v = input.value.trim().toLowerCase();
+      if (input !== except && v) taken[v] = true;
+    });
+    return taken;
+  }
+
+  function buildPlayerRows(players, count) {
+    var box = $('ng-players');
+    box.innerHTML = '';
+    var rows = [];
+    for (var r = 0; r < count; r++) rows.push(players[r] || { name: '', cpu: r > 0, auto: true });
+
+    // Fill in default names: "Player N" for people, a pooled name for computers.
+    var taken = {};
+    rows.forEach(function (p) { if (p.name && p.name.trim()) taken[p.name.trim().toLowerCase()] = true; });
+    rows.forEach(function (p, i) {
+      var auto = p.auto != null ? p.auto : isDefaultName(p.name);
+      var name = (p.name || '').trim();
+      if (auto) {
+        // Keep a computer's pooled name; anything else becomes the right default for the row.
+        var wanted = p.cpu ? (isPoolName(name) ? name : '') : humanDefault(i);
+        if (!wanted) {
+          delete taken[name.toLowerCase()];
+          wanted = pickCpuName(taken);
+        }
+        if (wanted.toLowerCase() !== name.toLowerCase()) delete taken[name.toLowerCase()];
+        name = wanted;
+        taken[name.toLowerCase()] = true;
+      }
+      rows[i] = { name: name, cpu: p.cpu, auto: auto };
+    });
+
+    rows.forEach(function (p, i) {
+      var row = h('div', 'ng-row');
+      row.appendChild(h('span', 'ng-num', String(i + 1)));
+      var input = document.createElement('input');
+      input.type = 'text';
+      input.maxLength = 20;
+      input.value = p.name;
+      input.placeholder = humanDefault(i);
+      input.dataset.auto = p.auto ? '1' : '0';
+      input.setAttribute('aria-label', 'Player ' + (i + 1) + ' name');
+      // Typing your own name stops the Computer toggle from renaming this row; clearing it re-enables that.
+      input.addEventListener('input', function () { input.dataset.auto = input.value.trim() ? '0' : '1'; });
+
+      var lab = h('label', 'ng-cpu');
+      var cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = !!p.cpu;
+      cb.addEventListener('change', function () {
+        if (input.dataset.auto !== '1') return;
+        input.value = cb.checked ? pickCpuName(namesInOtherRows(input)) : humanDefault(i);
+        input.placeholder = humanDefault(i);
+      });
+      lab.appendChild(cb);
+      lab.appendChild(document.createTextNode(' Computer'));
+      row.appendChild(input);
+      row.appendChild(lab);
+      box.appendChild(row);
+    });
+  }
+
+  function selectValue(sel, value) {
+    var v = String(value);
+    var found = Array.prototype.some.call(sel.options, function (o) { return o.value === v; });
+    if (found) sel.value = v;
+  }
+
+  function openNewGame() {
+    var setup = currentSetup();
+    $('ng-count').value = String(setup.players.length);
+    selectValue($('ng-target'), setup.target);
+    selectValue($('ng-entry'), setup.entry);
+    selectValue($('ng-speed'), setup.cpuSpeed || 'normal');
+    buildPlayerRows(setup.players, setup.players.length);
+    $('ng-warn').hidden = !(state && !state.over && state.log.length > 2);
+    closeDialogs();
+    $('dlg-new').showModal();
+  }
+
+  function readSetup() {
+    var rows = readPlayerRows();
+    var used = {};
+    rows.forEach(function (r) { if (r.name.trim()) used[r.name.trim().toLowerCase()] = true; });
+    var seen = {};
+    var players = rows.map(function (r, i) {
+      var name = r.name.trim() || (r.cpu ? pickCpuName(used) : humanDefault(i));
+      var base = name, n = 2;
+      while (seen[name.toLowerCase()]) name = base + ' ' + (n++);
+      seen[name.toLowerCase()] = used[name.toLowerCase()] = true;
+      return { name: name, cpu: r.cpu };
+    });
+    return {
+      players: players,
+      target: Number($('ng-target').value),
+      entry: Number($('ng-entry').value),
+      cpuSpeed: $('ng-speed').value
+    };
+  }
+
+  function startGame(setup) {
+    Store.saveSettings(setup);
+    clearTimeout(cpuTimer);
+    cpuTimer = null;
+    animating = false;
+    state = G.create(setup);
+    renderedRollId = null;
+    persist();
+    render();
+    scheduleCpu();
+  }
+
+  function rematch() {
+    startGame(currentSetup());
+    toast('New game started. Good luck!');
+  }
+
+  // ---------------------------------------------------------------- game over
+
+  function showGameOver() {
+    var ranked = state.players.map(function (p, i) { return { p: p, i: i }; })
+      .sort(function (a, b) { return b.p.score - a.p.score; });
+    var names = state.winners.map(function (i) { return state.players[i].name; });
+    var title, sub = '';
+
+    if (state.players.length === 1) {
+      var p = state.players[0];
+      title = 'You made it to ' + fmt(state.target) + '!';
+      sub = p.name + ' needed ' + p.turns + ' turns (' + p.busts + ' busts).';
+      var best = fewestTurns(Store.loadRecords().games, state.target, state.id);
+      if (best == null || p.turns < best) sub += ' That’s a new record!';
+      else sub += ' Your best is ' + best + ' turns.';
+    } else {
+      title = names.length > 1 ? 'It’s a tie!' : G.winsText(names) + '!';
+      sub = 'Played to ' + fmt(state.target) + '.';
+    }
+    $('over-title').textContent = title;
+    $('over-sub').textContent = sub;
+
+    var ol = $('over-list');
+    ol.innerHTML = '';
+    ranked.forEach(function (r) {
+      var li = h('li', state.winners.indexOf(r.i) >= 0 ? 'win' : '');
+      var name = h('span', 'name', r.p.name);
+      if (r.p.cpu) name.appendChild(h('span', 'badge', 'CPU'));
+      li.appendChild(name);
+      li.appendChild(h('span', 'score', fmt(r.p.score)));
+      li.appendChild(h('span', 'muted small-text', r.p.turns + ' turns · best turn ' + fmt(r.p.bestTurn)));
+      ol.appendChild(li);
+    });
+    closeDialogs();
+    $('dlg-over').showModal();
+  }
+
+  function fewestTurns(games, target, excludeId) {
+    var best = null;
+    games.forEach(function (g) {
+      if (g.id === excludeId || g.players.length !== 1 || g.target !== target) return;
+      var p = g.players[0];
+      if (p.score >= g.target && (best == null || p.turns < best)) best = p.turns;
+    });
+    return best;
+  }
+
+  // ---------------------------------------------------------------- records
+
+  function fmtDate(ts) {
+    try {
+      return new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+    } catch (e) { return ''; }
+  }
+
+  function renderRecords() {
+    var body = $('records-body');
+    body.innerHTML = '';
+    var games = Store.loadRecords().games;
+    if (!games.length) {
+      body.appendChild(h('p', 'muted', 'No finished games yet. Records appear here once you complete a game.'));
+      $('btn-clear-records').hidden = true;
+      return;
+    }
+    $('btn-clear-records').hidden = false;
+
+    // Highlights
+    var bestTurn = null, highScore = null;
+    var solo = {};
+    var byPlayer = {};
+    games.forEach(function (g) {
+      g.players.forEach(function (p) {
+        if (!bestTurn || p.bestTurn > bestTurn.points) bestTurn = { points: p.bestTurn, name: p.name, cpu: p.cpu, date: g.date };
+        if (g.players.length > 1 && (!highScore || p.score > highScore.score)) highScore = { score: p.score, name: p.name, cpu: p.cpu, date: g.date };
+        var key = (p.cpu ? 'cpu:' : 'h:') + p.name.toLowerCase();
+        var s = byPlayer[key] || (byPlayer[key] = { name: p.name, cpu: p.cpu, games: 0, wins: 0, best: 0, high: 0 });
+        if (g.players.length > 1) {
+          s.games += 1;
+          if (g.winners.indexOf(p.name) >= 0) s.wins += 1;
+          s.high = Math.max(s.high, p.score);
+        }
+        s.best = Math.max(s.best, p.bestTurn);
+      });
+      if (g.players.length === 1) {
+        var p0 = g.players[0];
+        var cur = solo[g.target];
+        if (!cur || p0.turns < cur.turns) solo[g.target] = { turns: p0.turns, name: p0.name, date: g.date };
+      }
+    });
+
+    var hl = h('div', 'highlights');
+    function card(label, value, detail) {
+      var c = h('div', 'hl-card');
+      c.appendChild(h('div', 'hl-label', label));
+      c.appendChild(h('div', 'hl-value', value));
+      if (detail) c.appendChild(h('div', 'hl-detail muted small-text', detail));
+      hl.appendChild(c);
+    }
+    card('Games played', fmt(games.length));
+    if (bestTurn) card('Biggest single turn', fmt(bestTurn.points), bestTurn.name + (bestTurn.cpu ? ' (CPU)' : '') + ' · ' + fmtDate(bestTurn.date));
+    Object.keys(solo).sort(function (a, b) { return b - a; }).forEach(function (target) {
+      var r = solo[target];
+      card('Fewest turns to ' + fmt(Number(target)), String(r.turns), r.name + ' · ' + fmtDate(r.date) + ' · solo');
+    });
+    if (highScore) card('Highest final score', fmt(highScore.score), highScore.name + (highScore.cpu ? ' (CPU)' : '') + ' · ' + fmtDate(highScore.date));
+    body.appendChild(hl);
+
+    // Player standings (multiplayer games)
+    var standings = Object.keys(byPlayer).map(function (k) { return byPlayer[k]; })
+      .filter(function (s) { return s.games > 0; })
+      .sort(function (a, b) { return b.wins - a.wins || (b.wins / b.games) - (a.wins / a.games) || b.best - a.best; });
+    if (standings.length) {
+      body.appendChild(h('h3', null, 'Players'));
+      var t = h('table', 'records-table');
+      t.innerHTML = '<thead><tr><th>Player</th><th>Games</th><th>Wins</th><th>Win %</th><th>Best turn</th><th>High score</th></tr></thead>';
+      var tb = h('tbody');
+      standings.forEach(function (s) {
+        var tr = h('tr');
+        var nameTd = h('td', null, s.name);
+        if (s.cpu) nameTd.appendChild(h('span', 'badge', 'CPU'));
+        tr.appendChild(nameTd);
+        tr.appendChild(h('td', null, String(s.games)));
+        tr.appendChild(h('td', null, String(s.wins)));
+        tr.appendChild(h('td', null, Math.round((s.wins / s.games) * 100) + '%'));
+        tr.appendChild(h('td', null, fmt(s.best)));
+        tr.appendChild(h('td', null, fmt(s.high)));
+        tb.appendChild(tr);
+      });
+      t.appendChild(tb);
+      body.appendChild(t);
+    }
+
+    // Recent games
+    body.appendChild(h('h3', null, 'Recent games'));
+    var rt = h('table', 'records-table');
+    rt.innerHTML = '<thead><tr><th>Date</th><th>Result</th><th>Scores</th></tr></thead>';
+    var rb = h('tbody');
+    games.slice(0, 15).forEach(function (g) {
+      var tr = h('tr');
+      tr.appendChild(h('td', 'nowrap', fmtDate(g.date)));
+      var result = g.players.length === 1
+        ? g.players[0].name + ' reached ' + fmt(g.target) + ' in ' + g.players[0].turns + ' turns'
+        : g.winners.join(' & ') + (g.winners.length > 1 ? ' tied' : ' won');
+      tr.appendChild(h('td', null, result));
+      tr.appendChild(h('td', 'muted', g.players.map(function (p) { return p.name + ' ' + fmt(p.score); }).join(' · ')));
+      rb.appendChild(tr);
+    });
+    rt.appendChild(rb);
+    body.appendChild(rt);
+  }
+
+  function openRecords() {
+    renderRecords();
+    closeDialogs();
+    $('dlg-records').showModal();
+  }
+
+  function closeDialogs() {
+    Array.prototype.forEach.call(document.querySelectorAll('dialog[open]'), function (d) { d.close(); });
+  }
+
+  // ---------------------------------------------------------------- setup
+
+  function renderSoundButton() {
+    var b = $('btn-sound'), muted = Sound.isMuted();
+    var label = muted ? 'Unmute sound' : 'Mute sound';
+    b.setAttribute('aria-label', label);
+    b.title = label;
+    b.classList.toggle('off', muted);
+  }
+
+  function bind() {
+    $('btn-roll').addEventListener('click', onRoll);
+    $('btn-bank').addEventListener('click', onBank);
+    $('btn-new').addEventListener('click', openNewGame);
+    $('btn-sound').addEventListener('click', function () {
+      Sound.setMuted(!Sound.isMuted());
+      renderSoundButton();
+    });
+    renderSoundButton();
+    $('btn-records').addEventListener('click', openRecords);
+    $('btn-rules').addEventListener('click', function () { closeDialogs(); $('dlg-rules').showModal(); });
+
+    $('ng-count').addEventListener('change', function () {
+      buildPlayerRows(readPlayerRows(), Number($('ng-count').value));
+    });
+    $('dlg-new').addEventListener('close', function () {
+      if ($('dlg-new').returnValue === 'start') {
+        startGame(readSetup());
+        toast('New game started. Good luck!');
+      }
+      $('dlg-new').returnValue = '';
+    });
+    $('dlg-over').addEventListener('close', function () {
+      var v = $('dlg-over').returnValue;
+      $('dlg-over').returnValue = '';
+      if (v === 'rematch') rematch();
+      else if (v === 'new') openNewGame();
+    });
+    $('btn-clear-records').addEventListener('click', function () {
+      if (window.confirm('Delete all saved records? This can’t be undone.')) {
+        Store.clearRecords();
+        renderRecords();
+      }
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (dialogOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
+      var tag = (e.target.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
+      var k = e.key.toLowerCase();
+      if (k >= '1' && k <= '6') {
+        var i = Number(k) - 1;
+        if (canInteract() && G.toggle(state, i)) { persist(); render(); }
+        e.preventDefault();
+      } else if (k === 'r') { onRoll(); e.preventDefault(); }
+      else if (k === 'b') { onBank(); e.preventDefault(); }
+    });
+  }
+
+  function init() {
+    bind();
+    if (!Store.available()) toast('This browser is blocking storage, so games won’t be saved.');
+
+    var saved = Store.loadSession();
+    var restored = false;
+    if (G.isValid(saved)) {
+      try {
+        G.repair(saved);   // re-derive the turn phase etc. from the saved dice
+        restored = true;
+      } catch (e) {
+        restored = false;  // unreadable save: start fresh rather than load a broken game
+      }
+    }
+    if (restored) {
+      state = saved;
+      if (state.over && !state.recorded) {
+        Store.addGame(G.summary(state));
+        state.recorded = true;
+      }
+      persist();
+      render();
+      if (!state.over) {
+        toast('Welcome back! Your game was restored.');
+        scheduleCpu(1200);
+      }
+    } else {
+      render();
+      openNewGame();
+    }
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})(window.TenK = window.TenK || {});

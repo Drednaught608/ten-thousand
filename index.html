@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ten Thousand: Dice Game</title>
+  <meta name="description" content="Play the dice game Ten Thousand in your browser. Six dice, all pointers, busts, sound effects and computer opponents.">
+  <meta name="theme-color" content="#16120f">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='6' y='6' width='52' height='52' rx='12' fill='%23fbf6ea'/%3E%3Ccircle cx='20' cy='20' r='5' fill='%23222'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23c4262e'/%3E%3Ccircle cx='44' cy='44' r='5' fill='%23222'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-die" aria-hidden="true"></span>
+      <h1>Ten Thousand</h1>
+      <span id="saved" class="saved" aria-live="polite"></span>
+    </div>
+    <nav class="topnav">
+      <button type="button" class="btn small ghost icon-btn sound-toggle" id="btn-sound" aria-label="Mute sound" title="Mute sound">
+        <svg class="icon-on" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/>
+          <path d="M16 8.5a4.5 4.5 0 0 1 0 7M18.5 6a8 8 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <svg class="icon-off" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/>
+          <path d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </button>
+      <button type="button" class="btn small" id="btn-new">New game</button>
+      <button type="button" class="btn small ghost" id="btn-records">Records</button>
+      <button type="button" class="btn small ghost" id="btn-rules">Rules</button>
+    </nav>
+  </header>
+
+  <main class="layout">
+    <aside class="panel scores-panel" aria-labelledby="scores-h">
+      <h2 id="scores-h">Scoreboard</h2>
+      <p id="target-info" class="muted small-text"></p>
+      <ol id="scoreboard" class="scoreboard"></ol>
+      <details class="cheatsheet">
+        <summary>Scoring</summary>
+        <table>
+          <tbody>
+            <tr><td>Single 1</td><td>100</td></tr>
+            <tr><td>Single 5</td><td>50</td></tr>
+            <tr><td>Three 1s</td><td>1,000</td></tr>
+            <tr><td>Three of a kind</td><td>face × 100</td></tr>
+            <tr><td>Four of a kind</td><td>+ 50</td></tr>
+            <tr><td>Five of a kind</td><td>+ 50 + 50</td></tr>
+            <tr><td>Six of a kind</td><td>10,000</td></tr>
+            <tr><td>Straight 1–6</td><td>2,000</td></tr>
+          </tbody>
+        </table>
+      </details>
+    </aside>
+
+    <section class="play" aria-label="Dice table">
+      <div id="status" class="status" aria-live="polite"></div>
+
+      <div class="turn-summary">
+        <div class="stat"><span class="label">Turn</span><span id="turn-points" class="value">0</span></div>
+        <div class="op" aria-hidden="true">+</div>
+        <div class="stat"><span class="label" id="sel-label">Selected</span><span id="sel-points" class="value">0</span></div>
+        <div class="op" aria-hidden="true">=</div>
+        <div class="stat total"><span class="label">Bank total</span><span id="bank-total" class="value">0</span></div>
+      </div>
+
+      <div class="table-wrap">
+        <div id="table" class="table"></div>
+        <div id="table-empty" class="table-empty"></div>
+        <div id="table-banner" class="table-banner" aria-hidden="true"></div>
+      </div>
+
+      <div class="kept">
+        <span class="label">Set aside</span>
+        <div id="kept" class="kept-dice"></div>
+      </div>
+
+      <div class="controls">
+        <button type="button" class="btn primary big" id="btn-roll">Roll</button>
+        <button type="button" class="btn bank big" id="btn-bank">Bank</button>
+      </div>
+      <p id="hint" class="hint" aria-live="polite"></p>
+      <p class="keys muted small-text">Keys: <kbd>1</kbd>–<kbd>6</kbd> select dice · <kbd>R</kbd> roll · <kbd>B</kbd> bank · with nothing selected, Roll and Bank keep every scoring die</p>
+    </section>
+
+    <aside class="panel log-panel" aria-labelledby="log-h">
+      <h2 id="log-h">Game log</h2>
+      <ol id="log" class="log"></ol>
+    </aside>
+  </main>
+
+  <!-- New game -->
+  <dialog id="dlg-new" class="dialog">
+    <form method="dialog" id="form-new">
+      <h2>New game</h2>
+      <div class="field-row">
+        <label>Players
+          <select id="ng-count">
+            <option>1</option><option>2</option><option>3</option>
+            <option>4</option><option>5</option><option>6</option>
+          </select>
+        </label>
+        <label>Play to
+          <select id="ng-target">
+            <option value="2500">2,500</option>
+            <option value="5000">5,000</option>
+            <option value="10000">10,000</option>
+          </select>
+        </label>
+        <label>Opening minimum
+          <select id="ng-entry">
+            <option value="0">None</option>
+            <option value="350">350</option>
+            <option value="500">500</option>
+            <option value="750">750</option>
+            <option value="1000">1,000</option>
+          </select>
+        </label>
+      </div>
+      <div id="ng-players" class="ng-players"></div>
+      <div class="field-row">
+        <label>Computer speed
+          <select id="ng-speed">
+            <option value="relaxed">Relaxed</option>
+            <option value="normal">Normal</option>
+            <option value="fast">Fast</option>
+          </select>
+        </label>
+      </div>
+      <p id="ng-warn" class="warn" hidden>Starting a new game ends the one in progress (it won't count in your records).</p>
+      <div class="dialog-actions">
+        <button type="submit" class="btn ghost" value="cancel" formnovalidate id="ng-cancel">Cancel</button>
+        <button type="submit" class="btn primary" value="start">Start game</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Game over -->
+  <dialog id="dlg-over" class="dialog">
+    <form method="dialog">
+      <h2 id="over-title">Game over</h2>
+      <p id="over-sub" class="muted"></p>
+      <ol id="over-list" class="over-list"></ol>
+      <div class="dialog-actions">
+        <button type="submit" class="btn ghost" value="close">Close</button>
+        <button type="submit" class="btn ghost" value="new">Change setup</button>
+        <button type="submit" class="btn primary" value="rematch">Play again</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Records -->
+  <dialog id="dlg-records" class="dialog wide">
+    <form method="dialog">
+      <h2>Records</h2>
+      <div id="records-body"></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn danger ghost" id="btn-clear-records">Clear records</button>
+        <button type="submit" class="btn primary" value="close">Close</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Rules -->
+  <dialog id="dlg-rules" class="dialog wide">
+    <form method="dialog">
+      <h2>How to play Ten Thousand</h2>
+      <ol class="rules">
+        <li>On your turn, roll all six dice.</li>
+        <li>Scoring dice (<strong>pointers</strong>) get <strong>set aside</strong>. With nothing selected, Roll and Bank keep every scoring die. Click dice to pick only the ones you want to keep instead; the others are rolled again. A die that only scores as part of a group (three of a kind, a straight) selects and deselects its whole group; 1s and 5s are picked one at a time.</li>
+        <li>Then either <strong>roll</strong> the remaining dice to try for more points, or <strong>bank</strong> your turn total and pass the dice.</li>
+        <li>If a roll has no scoring dice, you <strong>bust</strong> and lose every point from that turn.</li>
+        <li><strong>All pointers:</strong> if every die in a roll scores, set them all aside and roll all six again to keep building your turn.</li>
+        <li><strong>Opening minimum:</strong> your first bank must be at least the opening minimum (750 by default) to get on the board.</li>
+        <li>When a player reaches the target (10,000), everyone else gets one final turn. Highest score wins.</li>
+      </ol>
+      <h3>Scoring</h3>
+      <table class="rules-table">
+        <tbody>
+          <tr><td>Single 1</td><td>100</td></tr>
+          <tr><td>Single 5</td><td>50</td></tr>
+          <tr><td>Three 1s</td><td>1,000</td></tr>
+          <tr><td>Three 2s / 3s / 4s / 5s / 6s</td><td>200 / 300 / 400 / 500 / 600</td></tr>
+          <tr><td>Four of a kind</td><td>face × 100 + 50</td></tr>
+          <tr><td>Five of a kind</td><td>face × 100 + 50 + 50</td></tr>
+          <tr><td>Six of a kind</td><td>10,000</td></tr>
+          <tr><td>Straight (1-2-3-4-5-6)</td><td>2,000</td></tr>
+        </tbody>
+      </table>
+      <p class="muted small-text">Three pairs don't score. Combinations only count within a single roll. Four or five 1s aren't special: three 1s score 1,000 and each extra 1 scores 100. Your game is saved in this browser automatically, so you can close the tab and pick up where you left off.</p>
+      <div class="dialog-actions">
+        <button type="submit" class="btn primary" value="close">Got it</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/scoring.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/ai.js"></script>
+  <script src="js/dice.js"></script>
+  <script src="js/sound.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

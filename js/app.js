@@ -618,9 +618,9 @@
   ];
 
   /**
-   * Default name for the n-th of `total` people without a typed name: just "Player" when
-   * there's one, otherwise "Player 1", "Player 2"... counting only those people, in order
-   * (not by box). Dev mode (?dev) uses "Dev" the same way.
+   * Default name for the n-th of `total` people (players who aren't computers, named or not):
+   * just "Player" when there's one, otherwise "Player 1", "Player 2"... in order, skipping
+   * computers. Dev mode (?dev) uses "Dev" the same way.
    */
   function humanDefault(n, total) {
     var base = Store.devMode ? 'Dev' : 'Player';
@@ -691,7 +691,7 @@
   /**
    * The player rows of the New game popup. A name someone typed is kept in its box. Otherwise
    * the box is left empty and shows the name it will get as a grey hint: "Player" / "Player 1",
-   * "Player 2"... for people (numbered among the people with empty boxes; "Dev" in dev mode),
+   * "Player 2"... for people (numbered among all the people, named or not; "Dev" in dev mode),
    * a name from the pool for a computer. Leaving a box empty uses its hint; ticking Computer
    * swaps the hint between the two kinds, and the people's numbers update as boxes change.
    *
@@ -750,15 +750,17 @@
     refreshPeopleHints();
   }
 
-  /** Number the people with empty boxes among themselves: "Player", or "Player 1", "Player 2"... */
+  /**
+   * Number the people (the rows that aren't computers) in order: "Player" when there's only
+   * one, otherwise "Player 1", "Player 2"... A person with a typed name still takes their
+   * number, so with "Michael" first, the next empty person box shows "Player 2". Computers
+   * don't count. (A typed name's hint is what the box would show if it were cleared.)
+   */
   function refreshPeopleHints() {
     var people = Array.prototype.filter.call(document.querySelectorAll('#ng-players .ng-row'), function (row) {
       return !row.querySelector('input[type=checkbox]').checked;
     }).map(function (row) { return row.querySelector('input[type=text]'); });
-    var blank = people.filter(function (input) { return !input.value.trim(); });
-    blank.forEach(function (input, k) { input.placeholder = humanDefault(k + 1, blank.length); });
-    // A person with a typed name keeps a sensible hint in case the box is cleared again.
-    people.forEach(function (input) { if (input.value.trim()) input.placeholder = humanDefault(blank.length + 1, blank.length + 1); });
+    people.forEach(function (input, k) { input.placeholder = humanDefault(k + 1, people.length); });
   }
 
   function selectValue(sel, value) {

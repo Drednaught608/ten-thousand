@@ -27,6 +27,18 @@
 
 html, body { margin: 0; }
 
+/* No double-tap zoom, so tapping dice quickly never zooms the page, and taps register right
+   away even while pinch-zoomed in (the browser has no double tap to wait for). Pinch zoom
+   still works. */
+html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+* { touch-action: manipulation; }
+/* Tapping and holding dice or buttons shouldn't select text or pop up the iOS callout. */
+.table, .die, .btn, .kept, .turn-summary {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
 body {
   background:
     radial-gradient(1200px 600px at 50% -10%, #2a211a 0%, transparent 70%),
@@ -639,6 +651,8 @@ select:focus, input[type=text]:focus { outline: 2px solid var(--gold); outline-o
   /* Status: smaller text, and always room for two lines, so selecting dice never moves the table. */
   .status { font-size: 1rem; min-height: calc(2.6em + 18px); }
   .hint { min-height: 2.6em; }   /* room for a wrapped hint */
+  /* iOS zooms in on any text field under 16px when you tap it. */
+  select, input[type=text] { font-size: 16px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -78,9 +78,26 @@
     return st;
   }
 
+  function isObject(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+
+  /** A save the game can load: the right shape and version (repair() then fixes the details). */
   function isValid(st) {
-    return !!st && st.version === VERSION && Array.isArray(st.players) && st.players.length > 0 &&
-      !!st.turn && Array.isArray(st.turn.dice) && typeof st.current === 'number' && Array.isArray(st.log);
+    return isObject(st) && st.version === VERSION &&
+      Array.isArray(st.players) && st.players.length > 0 && st.players.length <= 6 && st.players.every(isObject) &&
+      isObject(st.turn) && Array.isArray(st.turn.dice) && typeof st.current === 'number' && Array.isArray(st.log);
+  }
+
+  /**
+   * Should this tab drop its copy of the game for `saved`, the one in storage? Every save gets a
+   * fresh `stamp` (js/app.js), so if the saved stamp isn't the one this tab last saved or loaded,
+   * something else (another tab, or this page before it was restored from the back/forward
+   * cache) has moved the game on since. Storage is the one true game: acting on the older copy
+   * would let a second tab roll again from before a bad roll and overwrite it.
+   */
+  function supersedes(saved, mine) {
+    if (!isValid(saved)) return false;     // nothing usable saved: keep what we have
+    if (!mine) return true;                // no game here yet: pick up the saved one
+    return saved.id !== mine.id || saved.stamp !== mine.stamp;
   }
 
   function current(st) { return st.players[st.current]; }
@@ -94,7 +111,7 @@
 
   function setSelection(st, indices) {
     if (st.turn.phase !== 'rolled') return false;
-    st.turn.selected = indices.filter(function (i) { return i >= 0 && i < st.turn.dice.length; })
+    st.turn.selected = indices.filter(function (i, k) { return isIndex(i, st.turn.dice.length) && indices.indexOf(i) === k; })
       .sort(function (a, b) { return a - b; });
     return true;
   }
@@ -276,9 +293,10 @@
       var rem = st.finalRound.remaining;
       var k = rem.indexOf(st.current);
       if (k >= 0) rem.splice(k, 1);
-      if (!rem.length) { finish(st); return; }
-      var next = st.current;
-      do { next = (next + 1) % n; } while (rem.indexOf(next) < 0);
+      var next = st.current, tries = 0;
+      // Next player round the table who still has their last turn (at most once round).
+      do { next = (next + 1) % n; } while (rem.indexOf(next) < 0 && ++tries < n);
+      if (rem.indexOf(next) < 0) { finish(st); return; }   // nobody left (or a broken list)
       st.current = next;
     } else {
       st.current = (st.current + 1) % n;
@@ -324,6 +342,15 @@
 
   function isDie(v) { return v === 1 || v === 2 || v === 3 || v === 4 || v === 5 || v === 6; }
 
+  /** A real position in a list of n things (a player, a die). Not "0"-ish values like [] or "". */
+  function isIndex(i, n) { return typeof i === 'number' && i % 1 === 0 && i >= 0 && i < n; }
+
+  /** A whole number of 0 or more (scores, counts): anything else in a save becomes 0. */
+  function count(v) {
+    var n = Number(v);
+    return isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+  }
+
   /**
    * Bring a loaded save back to a consistent state. The turn phase is
    * re-derived from the dice on the table rather than trusted, so a save
@@ -334,35 +361,51 @@
     var fixes = [];
     var n = st.players.length;
 
-    st.target = Number(st.target) || 10000;
-    st.entry = Number(st.entry) || 0;
-    if (!Array.isArray(st.winners)) st.winners = [];
+    if (typeof st.id !== 'string' || !st.id) { st.id = Date.now().toString(36) + 'r'; fixes.push('id'); }
+    st.target = count(st.target) || 10000;
+    st.entry = count(st.entry);
+    if (st.over !== true && st.over !== false) { st.over = false; fixes.push('over'); }
+    var trigger = isObject(st.finalRound) ? st.finalRound.trigger : null;
+    if (st.finalRound != null && !isIndex(trigger, n)) {
+      st.finalRound = null;
+      fixes.push('final round');
+    }
+    var winners = Array.isArray(st.winners) ? st.winners : [];
+    st.winners = winners.filter(function (i, k) { return isIndex(i, n) && winners.indexOf(i) === k; });
+    // The log and the turn's set-aside notes are only text, but a broken entry would stop the
+    // page drawing (or the next bank), so those are dropped.
+    st.log = st.log.filter(function (e) { return isObject(e) && typeof e.text === 'string'; });
     st.players.forEach(function (p, i) {
       if (typeof p.name !== 'string' || !p.name) p.name = 'Player ' + (i + 1);
       p.cpu = !!p.cpu;
-      ['score', 'turns', 'busts', 'bestTurn'].forEach(function (k) { p[k] = Number(p[k]) || 0; });
+      ['score', 'turns', 'busts', 'bestTurn'].forEach(function (k) {
+        var v = count(p[k]);
+        if (v !== p[k]) { p[k] = v; fixes.push(k); }
+      });
       if (p.score > 0 && !p.onBoard) { p.onBoard = true; fixes.push('on board'); }
       if (st.entry === 0) p.onBoard = true;
     });
-    if (!(st.current >= 0 && st.current < n) || st.current % 1 !== 0) { st.current = 0; fixes.push('current player'); }
+    if (!isIndex(st.current, n)) { st.current = 0; fixes.push('current player'); }
 
     var t = st.turn;
-    t.points = Number(t.points) || 0;
-    t.rolls = Number(t.rolls) || 0;
+    t.points = count(t.points);
+    t.rolls = count(t.rolls);
     t.kept = Array.isArray(t.kept) ? t.kept.filter(isDie) : [];
-    t.sets = Array.isArray(t.sets) ? t.sets : [];
+    t.sets = (Array.isArray(t.sets) ? t.sets : []).filter(function (s) {
+      return isObject(s) && (s.hot === true || (Array.isArray(s.dice) && s.dice.every(isDie)));
+    });
     var dice = t.dice.filter(isDie);
     if (dice.length !== t.dice.length || dice.length > 6) { fixes.push('dice'); t.dice = dice.slice(0, 6); }
     if (t.kept.length + t.dice.length > 6) { t.kept = t.kept.slice(0, 6 - t.dice.length); fixes.push('kept dice'); }
     var sel = Array.isArray(t.selected) ? t.selected : [];
-    t.selected = sel.filter(function (i, k) { return i >= 0 && i < t.dice.length && i % 1 === 0 && sel.indexOf(i) === k; })
+    t.selected = sel.filter(function (i, k) { return isIndex(i, t.dice.length) && sel.indexOf(i) === k; })
       .sort(function (a, b) { return a - b; });
 
     // Final round bookkeeping
     if (st.finalRound) {
       var trig = st.finalRound.trigger;
       var rem = Array.isArray(st.finalRound.remaining) ? st.finalRound.remaining : [];
-      st.finalRound.remaining = rem.filter(function (i, k) { return i >= 0 && i < n && i !== trig && rem.indexOf(i) === k; });
+      st.finalRound.remaining = rem.filter(function (i, k) { return isIndex(i, n) && i !== trig && rem.indexOf(i) === k; });
       if (!st.over && !st.finalRound.remaining.length) { finish(st); fixes.push('finished game'); }
       else if (!st.over && st.finalRound.remaining.indexOf(st.current) < 0) {
         st.current = st.finalRound.remaining[0];
@@ -407,6 +450,7 @@
   TenK.Game = {
     create: create,
     isValid: isValid,
+    supersedes: supersedes,
     current: current,
     selection: selection,
     keep: keep,

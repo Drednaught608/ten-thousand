@@ -119,6 +119,8 @@
     devMode: DEV,
     /** In dev mode: 'session' (this tab's sessionStorage) or 'memory' (sessionStorage blocked). */
     devStore: DEV ? (devStore === memoryStore ? 'memory' : 'session') : null,
+    /** The key the game in progress is saved under (other tabs watch it for changes). */
+    sessionKey: KEYS.session,
     available: available,
     /** Plain string values (used for the mute setting). */
     getItem: function (k) { try { return store().getItem(k); } catch (e) { return null; } },

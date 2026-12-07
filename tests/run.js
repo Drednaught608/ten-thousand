@@ -7,7 +7,13 @@
  * Loads the game's classic scripts into a stand-in `window`, the same way the
  * page does, and checks the scoring rules, turn logic, dice selection, save
  * repair and dev-mode storage. It also plays 300 computer-only games, saving
- * and reloading the state at every step. Exits with code 1 if anything fails.
+ * and reloading the state at every step, checks that reloading can't undo a
+ * roll or a bust, that a second tab can't overwrite the game, and loads
+ * thousands of randomly damaged saves. Exits with code 1 if anything fails.
+ *
+ * For a longer hunt through damaged saves:
+ *
+ *     FUZZ_RUNS=50000 FUZZ_SEED=42 node tests/run.js
  */
 'use strict';
 
@@ -213,9 +219,13 @@ describe('simulated games', () => {
     let steps = 0;
     while (!st.over && steps < 100000) {
       steps++;
-      // Save and reload at every step, as closing the tab would.
-      const fixes = G.repair(JSON.parse(JSON.stringify(st)));
+      // Save and reload at every step, as closing the tab would: the reloaded game must be
+      // exactly the same, field for field.
+      const before = JSON.stringify(st);
+      const copy = JSON.parse(before);
+      const fixes = G.repair(copy);
       if (fixes.length) { eq('a reload changes nothing (game ' + g + ')', fixes, []); ok = false; break; }
+      if (JSON.stringify(copy) !== before) { eq('a reload is exact (game ' + g + ')', JSON.stringify(copy), before); ok = false; break; }
       const t = st.turn;
       if (t.phase === 'ready') { G.roll(st, rng); continue; }
       if (t.phase === 'bust') { G.endBust(st); continue; }
@@ -230,6 +240,225 @@ describe('simulated games', () => {
     if (st.winners.some(i => st.players[i].score !== top)) { eq('game ' + g + ' winner has the top score', false, true); ok = false; }
   }
   if (ok) passed++;
+});
+
+// ---------------------------------------------------------------- reloading can't change a game
+
+/** Save and load, the way closing and reopening the page does. */
+function reload(st) {
+  const copy = JSON.parse(JSON.stringify(st));
+  return { st: copy, fixes: G.repair(copy) };
+}
+
+/** Everything a sound game must satisfy, whatever happened before. Returns the broken rules. */
+function problems(st) {
+  const out = [], t = st.turn, n = st.players.length;
+  if (!(st.current >= 0 && st.current < n)) out.push('current player');
+  if (t.kept.length + t.dice.length > 6) out.push('more than six dice');
+  if (!t.dice.every(v => v >= 1 && v <= 6) || !t.kept.every(v => v >= 1 && v <= 6)) out.push('bad faces');
+  if (!t.selected.every(i => i >= 0 && i < t.dice.length)) out.push('selection');
+  if (st.players.some(p => !(p.score >= 0))) out.push('score');
+  if (st.over) {
+    if (t.phase !== 'over' || !st.winners.length) out.push('finished game');
+  } else if (!t.dice.length) {
+    if (t.phase !== 'ready' || !G.canRoll(st)) out.push('start of turn');
+  } else if (t.phase !== (S.hasScore(t.dice) ? 'rolled' : 'bust')) {
+    out.push('phase');
+  }
+  if (st.finalRound && !st.over && st.finalRound.remaining.indexOf(st.current) < 0) out.push('final round turn');
+  if (!st.log.every(e => e && typeof e.text === 'string')) out.push('log');
+  // And it can actually be played on (or shown as finished) without anything breaking.
+  try {
+    const s = JSON.parse(JSON.stringify(st));
+    if (s.over) {
+      const sum = G.summary(s);
+      if (sum.winners.some(w => typeof w !== 'string')) out.push('winners');
+    } else if (s.turn.phase === 'ready') {
+      if (!G.roll(s, () => 0)) out.push('can’t roll');                   // rolls 1s: scores
+      else if (!G.bank(s) && G.bankInfo(s).ok) out.push('can’t bank');
+    } else if (s.turn.phase === 'bust') {
+      if (!G.endBust(s)) out.push('can’t pass');
+    } else {
+      const d = AI.decide(s);
+      G.setSelection(s, d.selected);
+      if (!(G.bankInfo(s).ok ? G.bank(s) : G.roll(s, () => 0))) out.push('stuck');
+    }
+  } catch (e) {
+    out.push('throws: ' + e.message);
+  }
+  return out;
+}
+
+describe('reloading', () => {
+  // A roll is part of the game as soon as it's made: reloading shows the same dice, and never
+  // rolls again.
+  let st = G.create({ players: [{ name: 'A' }, { name: 'B' }], target: 10000, entry: 0 });
+  G.roll(st, rngOf([1, 5, 2, 3, 4, 6]));
+  let r = reload(st);
+  eq('rolled dice survive a reload', [r.st.turn.dice, r.st.turn.phase, r.st.turn.rollId], [[1, 5, 2, 3, 4, 6], 'rolled', 1]);
+  eq('and nothing needed fixing', r.fixes, []);
+
+  // A bust can't be escaped: after a reload it's still a bust, the turn's points still go,
+  // and the only move is to pass the dice.
+  st = G.create({ players: [{ name: 'A' }, { name: 'B' }], target: 10000, entry: 0 });
+  G.roll(st, rngOf([1, 1, 1, 2, 3, 4]));
+  G.setSelection(st, [0, 1, 2]);
+  G.roll(st, rngOf([2, 3, 4]));
+  eq('a bust', st.turn.phase, 'bust');
+  r = reload(st);
+  eq('still a bust after a reload', [r.st.turn.phase, r.st.turn.dice, r.st.turn.points], ['bust', [2, 3, 4], 1000]);
+  eq('no rolling out of a bust', [G.canRoll(r.st), G.roll(r.st, rngOf([1, 1, 1]))], [false, null]);
+  eq('no banking out of a bust', [G.bankInfo(r.st).ok, G.bank(r.st)], [false, null]);
+  eq('no picking dice in a bust', G.toggle(r.st, 0), false);
+  G.endBust(r.st);
+  eq('passing loses the points', [r.st.players[0].score, r.st.players[0].busts, r.st.current], [0, 1, 1]);
+
+  // A save edited to hide a bust (phase or selection changed) is put back.
+  r = reload(st);
+  r.st.turn.phase = 'rolled';
+  r.st.turn.selected = [0];
+  G.repair(r.st);
+  eq('a bust edited to "rolled" is a bust again', [r.st.turn.phase, r.st.turn.selected], ['bust', []]);
+
+  // Mid-turn: points set aside, a selection made, then a reload.
+  st = G.create({ players: [{ name: 'A' }], target: 10000, entry: 0 });
+  G.roll(st, rngOf([1, 5, 2, 3, 4, 4]));
+  G.setSelection(st, [0]);
+  G.roll(st, rngOf([5, 2, 3, 3, 6]));
+  G.toggle(st, 0);
+  r = reload(st);
+  eq('mid-turn reload keeps points, set-aside dice and selection',
+    [r.st.turn.points, r.st.turn.kept, r.st.turn.selected, G.bankInfo(r.st).total], [100, [1], [0], 150]);
+
+  // Hot dice: all six set aside, a fresh six rolled.
+  st = G.create({ players: [{ name: 'A' }], target: 10000, entry: 0 });
+  G.roll(st, rngOf([1, 2, 3, 4, 5, 6]));
+  G.roll(st, rngOf([1, 5, 2, 2, 3, 4]));
+  r = reload(st);
+  eq('hot dice survive a reload', [r.fixes, r.st.turn.kept, r.st.turn.points, r.st.turn.dice.length], [[], [], 2000, 6]);
+
+  // The final round: who still has a turn survives a reload.
+  st = G.create({ players: [{ name: 'A' }, { name: 'B' }, { name: 'C' }], target: 1000, entry: 0 });
+  G.roll(st, rngOf([1, 1, 1, 2, 3, 4]));
+  G.bank(st);
+  eq('final round started', [st.finalRound.trigger, st.finalRound.remaining, st.current], [0, [1, 2], 1]);
+  r = reload(st);
+  eq('final round survives a reload', [r.fixes, r.st.finalRound.remaining, r.st.current], [[], [1, 2], 1]);
+  G.roll(r.st, rngOf([2, 3, 4, 6, 2, 3]));
+  G.endBust(r.st);
+  r = reload(r.st);
+  eq('next in the final round after a reload', [r.fixes, r.st.finalRound.remaining, r.st.current], [[], [2], 2]);
+
+  // A finished game stays finished.
+  G.roll(r.st, rngOf([2, 3, 4, 6, 2, 3]));
+  G.endBust(r.st);
+  eq('game over', [r.st.over, r.st.winners], [true, [0]]);
+  r = reload(r.st);
+  eq('a finished game reloads finished', [r.fixes, r.st.over, r.st.turn.phase, G.canRoll(r.st)], [[], true, 'over', false]);
+});
+
+describe('one true game across tabs', () => {
+  // The game in storage wins. A tab only acts on its copy if the saved stamp is still the one
+  // it wrote or loaded (js/app.js syncFromSave).
+  const st = G.create({ players: [{ name: 'A' }], target: 10000, entry: 0 });
+  st.stamp = 's1';
+  const same = JSON.parse(JSON.stringify(st));
+  eq('the same save: carry on', G.supersedes(same, st), false);
+  eq('saved again elsewhere: pick that up', G.supersedes(Object.assign({}, same, { stamp: 's2' }), st), true);
+  eq('a different game saved: pick that up', G.supersedes(Object.assign({}, same, { id: 'other' }), st), true);
+  eq('nothing saved: keep this game', G.supersedes(null, st), false);
+  eq('a broken save: keep this game', G.supersedes({ version: 1 }, st), false);
+  eq('no game here yet: pick up the saved one', G.supersedes(same, null), true);
+
+  // Two tabs on the same game. Tab A rolls a bust. Tab B, still showing the turn before the
+  // roll, tries to roll: it must pick up A's bust instead of rolling again over it.
+  let saved = null, stamps = 0;
+  const save = s => { s.stamp = 'st' + (++stamps); saved = JSON.stringify(s); };
+  const load = () => JSON.parse(saved);
+  const act = (tab, fn) => {           // what every action in js/app.js does first
+    const s = load();
+    if (G.supersedes(s, tab.st)) { G.repair(s); tab.st = s; return false; }
+    fn(tab.st); save(tab.st); return true;
+  };
+  const game = G.create({ players: [{ name: 'A' }, { name: 'B' }], target: 10000, entry: 0 });
+  save(game);
+  const tabA = { st: load() }, tabB = { st: load() };
+  eq('tab A rolls', act(tabA, s => G.roll(s, rngOf([2, 3, 4, 6, 2, 3]))), true);
+  eq('tab B can’t roll over it', act(tabB, s => G.roll(s, rngOf([1, 1, 1, 1, 1, 1]))), false);
+  eq('tab B now shows the bust', [tabB.st.turn.phase, tabB.st.turn.dice], ['bust', [2, 3, 4, 6, 2, 3]]);
+  eq('and the save is still the bust', load().turn.dice, [2, 3, 4, 6, 2, 3]);
+  eq('tab A, unaware, is stopped too once B saves', (act(tabB, s => G.endBust(s)), act(tabA, s => G.roll(s, rngOf([1])))), false);
+  eq('both tabs agree', JSON.stringify(tabA.st), JSON.stringify(tabB.st));
+});
+
+describe('records', () => {
+  const local = fakeStorage();
+  const St = load(['storage'], { location: { search: '' }, localStorage: local, sessionStorage: fakeStorage() }).Storage;
+  St.addGame({ id: 'g1', players: [], winners: [] });
+  St.addGame({ id: 'g1', players: [], winners: [] });
+  St.addGame({ id: 'g2', players: [], winners: [] });
+  eq('a game is only recorded once', St.loadRecords().games.map(g => g.id), ['g2', 'g1']);
+  eq('the session key is shared for other tabs to watch', St.sessionKey, 'tenthousand.session.v1');
+});
+
+describe('damaged saves', () => {
+  // Saves knocked about at random: each one either loads as a sound, playable game (and
+  // loading it again changes nothing), or is refused so a fresh game starts. Never anything
+  // in between.
+  let seed = Number(process.env.FUZZ_SEED) || 777;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x80000000; };
+  const pick = a => a[Math.floor(rnd() * a.length)];
+  const junk = () => pick([undefined, null, -1, 0, 1, 2.5, 7, 99, '', 'x', '3', true, [], [9, 9], {}, NaN]);
+  const base = [];
+  {
+    const st = G.create({ players: [{ name: 'A' }, { name: 'B', cpu: true }], target: 2500, entry: 300 });
+    const r = () => rnd();
+    for (let i = 0; i < 400 && !st.over; i++) {
+      base.push(JSON.stringify(st));
+      if (st.turn.phase === 'ready') G.roll(st, r);
+      else if (st.turn.phase === 'bust') G.endBust(st);
+      else { const d = AI.decide(st); G.setSelection(st, d.selected); if (d.action === 'bank' && G.bankInfo(st).ok) G.bank(st); else G.roll(st, r); }
+    }
+  }
+  const paths = [
+    s => s.turn, s => s, s => Array.isArray(s.players) && s.players[0], s => s.finalRound || s
+  ];
+  let loaded = 0, refused = 0, bad = null;
+  for (let k = 0, runs = Number(process.env.FUZZ_RUNS) || 3000; k < runs && !bad; k++) {
+    const st = JSON.parse(pick(base));
+    for (let m = 1 + Math.floor(rnd() * 3); m > 0; m--) {
+      const obj = pick(paths)(st);
+      if (!obj || typeof obj !== 'object') continue;   // an earlier change already replaced it
+      const keys = Object.keys(obj);
+      if (!keys.length) continue;
+      const key = pick(keys);
+      if (rnd() < 0.3 && Array.isArray(obj[key])) obj[key].push(junk());
+      else obj[key] = junk();
+    }
+    if (!G.isValid(st)) { refused++; continue; }
+    let fixes;
+    try { fixes = G.repair(st); } catch (e) { refused++; continue; }   // the app starts fresh
+    const p = problems(st);
+    const again = G.repair(JSON.parse(JSON.stringify(st)));
+    if (p.length || again.length) bad = { problems: p, second: again, save: st };
+    else loaded++;
+  }
+  eq('every damaged save loads sound or is refused', bad, null);
+
+  // Found by the hunt above: [] counts as 0 in a plain >= check, so a final round listing
+  // [1, []] as still to play made passing the turn search for player [] forever.
+  const hung = G.create({ players: [{ name: 'A' }, { name: 'B' }], target: 1000, entry: 0 });
+  hung.players[0].score = 1500;
+  hung.current = 1;
+  hung.finalRound = { trigger: 0, remaining: [1, []] };
+  hung.turn.selected = [[], '0'];
+  const hungFixes = G.repair(hung);
+  eq('junk in "still to play" is dropped', hung.finalRound.remaining, [1]);
+  eq('junk in a selection is dropped', hung.turn.selected, []);
+  G.roll(hung, rngOf([2, 3, 4, 6, 2, 3]));
+  G.endBust(hung);
+  eq('and the game ends instead of hanging', [hungFixes.length >= 0, hung.over, hung.winners], [true, true, [0]]);
+  eq('most damaged saves still load', loaded > 1000, true);
 });
 
 // ---------------------------------------------------------------- storage and ?dev mode
@@ -288,7 +517,74 @@ describe('dev mode storage', () => {
   eq('?dev=0 is normal mode', St.devMode, false);
 });
 
-// ---------------------------------------------------------------- result
+// ---------------------------------------------------------------- sound start-up
 
-console.log((failed ? failed + ' failed, ' : '') + passed + ' passed');
-process.exitCode = failed ? 1 : 0;
+/**
+ * Load js/sound.js against a stand-in Web Audio. `strict`: the browser only lets sound start
+ * after a tap (Safari, iPhones); otherwise it may start by itself (Chrome on a site you've
+ * played before). Returns the Sound API, a list of sounds actually started, and tap().
+ */
+function soundPage({ strict, muted }) {
+  const started = [], listeners = {};
+  let gesture = false;
+  class FakeCtx {
+    constructor() { this.state = strict && !gesture ? 'suspended' : 'running'; this.destination = {}; }
+    resume() { if (gesture) this.state = 'running'; return Promise.resolve(); }
+    decodeAudioData(buf, ok) { ok({ fake: true }); }
+    createBuffer() { return {}; }
+    createGain() { return { gain: { value: 1 }, connect() {} }; }
+    createBufferSource() {
+      const ctx = this;
+      return { connect() {}, stop() { this.stopped = true; }, start() { if (this.buffer && this.buffer.fake) started.push({ ctxState: ctx.state, src: this }); } };
+    }
+  }
+  global.document = { addEventListener: (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); } };
+  const local = fakeStorage();
+  if (muted) local.setItem('tenthousand.sound.v1', 'off');
+  const win = { location: { search: '' }, localStorage: local, sessionStorage: fakeStorage(),
+    AudioContext: FakeCtx, OfflineAudioContext: FakeCtx, atob: s => Buffer.from(s, 'base64').toString('binary') };
+  win.TenK = { SoundData: { pass: 'AAAA', bust: 'AAAA', 'roll-6': 'AAAA' } };
+  const T = load(['storage', 'sound'], win);
+  const tap = async () => {
+    gesture = true;
+    (listeners.pointerdown || []).forEach(fn => fn());
+    await Promise.resolve(); await Promise.resolve();
+    gesture = false;
+  };
+  return { Sound: T.Sound, started, tap };
+}
+
+(async () => {
+  // A browser that allows it: sound works from the moment the page opens, with no tap, so a
+  // game reloaded on the computer's turn has its sounds.
+  let p = soundPage({ strict: false });
+  eq('allowed: running before any tap', p.Sound.state(), 'running');
+  p.Sound.play('roll-6');
+  eq('allowed: the computer’s first roll is heard', p.started.length, 1);
+
+  // A strict browser: nothing can play until a tap. Sounds asked for before it are skipped,
+  // not saved up, so the first tap doesn't set off a pile of old sounds at once.
+  p = soundPage({ strict: true });
+  eq('strict: waiting for a tap', p.Sound.state(), 'suspended');
+  p.Sound.play('roll-6'); p.Sound.play('bust'); p.Sound.play('pass');
+  eq('strict: nothing plays before the tap', p.started.length, 0);
+  await p.tap();
+  eq('strict: the tap starts it', p.Sound.state(), 'running');
+  eq('strict: and the skipped sounds stay skipped', p.started.length, 0);
+  p.Sound.play('pass');
+  eq('strict: sounds play after the tap', p.started.length, 1);
+
+  // Muted: no audio is set up at all until sound is turned back on.
+  p = soundPage({ strict: false, muted: true });
+  eq('muted: nothing set up', p.Sound.state(), 'none');
+  p.Sound.play('pass');
+  eq('muted: silent', p.started.length, 0);
+  p.Sound.setMuted(false);
+  p.Sound.play('pass');
+  eq('unmuted: plays', [p.Sound.state(), p.started.length], ['running', 1]);
+
+  console.log((failed ? failed + ' failed, ' : '') + passed + ' passed');
+  process.exitCode = failed ? 1 : 0;
+})();
+
+// (The result is printed at the end of the sound start-up tests above, which wait on promises.)

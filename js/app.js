@@ -19,7 +19,7 @@
   var renderedRollId = null;
   var renderedKept = null;   // the dice the Set aside tray is showing
   var dieEls = [];
-  var bannerTimer = null, toastTimer = null, savedTimer = null;
+  var bannerTimer = null, toastTimer = null;
 
   function $(id) { return document.getElementById(id); }
   function h(tag, cls, text) {
@@ -43,16 +43,77 @@
   function dialogOpen() { return !!document.querySelector('dialog[open]'); }
 
   // ---------------------------------------------------------------- persistence
+  /*
+   * Saving and loading. The rules that keep a reload (or a second tab) from changing a game:
+   *
+   *  - Every change is saved the moment it's made, before it's shown. A roll is saved before
+   *    the dice start tumbling, so reloading mid-roll shows the same dice. A bust is saved as a
+   *    bust; the turn's points stay lost. The computer's choice is worked out from the saved
+   *    dice, so it makes the same move after a reload. Nothing random happens on loading.
+   *  - The save in storage is the one true game. Each save gets a new stamp, and before anything
+   *    happens (a roll, bank, die pick, computer move) the tab checks the saved stamp is still
+   *    the one it wrote or loaded. If not, another tab (or this page before the back/forward
+   *    cache restored it) has moved the game on, so this tab picks that up and drops the action.
+   *    Other tabs also pick up a change straight away through the "storage" event.
+   *  - A finished game goes into the records once: records are keyed by the game's id.
+   *  - Starting a new game, or a rematch, cancels anything still pending from the old one (the
+   *    end of a roll animation, the computer's next move, the final-round pause).
+   */
+  var epoch = 0;          // goes up whenever the game is replaced; pending callbacks check it
+  var saveOk = true;      // false when this tab's saves aren't landing (storage blocked or full)
 
   function persist() {
     if (!state) return;
+    state.stamp = Date.now().toString(36) + '.' + Math.floor(rng() * 2176782336).toString(36);
+    // Saving is silent. The only time it says anything is if saving stops working partway
+    // through a game (storage full, say): one message then, not one per move.
     var ok = Store.saveSession(state);
-    var s = $('saved');
-    s.textContent = Store.devMode ? (Store.devStore === 'session' ? 'Dev: saved in this tab' : 'Dev: not saved') : (ok ? 'Saved' : 'Not saved');
-    s.classList.toggle('error', !ok);
-    s.classList.add('show');
-    clearTimeout(savedTimer);
-    savedTimer = setTimeout(function () { s.classList.remove('show'); }, 1200);
+    if (!ok && saveOk) toast('Your game couldn’t be saved, so it won’t be here after a reload.');
+    saveOk = ok;
+  }
+
+  /**
+   * Make sure this tab is still looking at the latest game before acting. Returns true when it
+   * wasn't: the newer saved game has been picked up instead, and whatever was about to happen
+   * should be dropped, because it was asked for on an old copy.
+   */
+  function syncFromSave() {
+    if (!saveOk) return false;   // our own saves aren't landing: don't swap our game for an old one
+    var saved = Store.loadSession();
+    if (!G.supersedes(saved, state)) return false;
+    try { G.repair(saved); } catch (e) { return false; }
+    adopt(saved);
+    return true;
+  }
+
+  /** Switch to a game saved elsewhere, as it stands, without replaying anything. */
+  function adopt(st) {
+    resetPlay();
+    state = st;
+    recordIfOver();
+    if ($('dlg-over').open) $('dlg-over').close();   // a results screen for a game that's moved on
+    render();
+    scheduleCpu();
+  }
+
+  /** Cancel everything still pending from the game on screen (it's being replaced). */
+  function resetPlay() {
+    epoch++;
+    clearTimeout(cpuTimer);
+    cpuTimer = null;
+    clearTimeout(holdTimer);
+    animating = false;
+    holding = false;
+    logShownUpTo = null;
+    renderedRollId = null;
+  }
+
+  /** A finished game goes into the records once (they're keyed by game id, so never twice). */
+  function recordIfOver() {
+    if (!state || !state.over || state.recorded) return false;
+    if (!state.rigged) Store.addGame(G.summary(state));
+    state.recorded = true;
+    return true;
   }
 
   // ---------------------------------------------------------------- feedback
@@ -404,10 +465,12 @@
     if (!res) return;
     if (faces) state.rigged = true;   // a dev game: kept out of the records
     Sound.play('roll-' + state.turn.dice.length);
-    persist();
+    persist();          // saved before the dice even start moving: a reload shows these same dice
     animating = true;
     var duration = render({ animate: true });
+    var myEpoch = epoch;
     setTimeout(function () {
+      if (myEpoch !== epoch) return;   // the game was replaced while the dice were in the air
       animating = false;
       logShownUpTo = null;
       render();
@@ -540,10 +603,7 @@
   }
 
   function afterTurnChange() {
-    if (state.over && !state.recorded) {
-      if (!state.rigged) Store.addGame(G.summary(state));
-      state.recorded = true;
-    }
+    recordIfOver();
     persist();
     render();
     if (state.over) showGameOver();
@@ -551,6 +611,7 @@
   }
 
   function onRoll() {
+    if (syncFromSave()) return;   // another tab moved the game on: show that instead
     if (!state) { openNewGame(); return; }
     if (state.over) { openNewGame(); return; }   // set up with the same players and settings filled in
     if (!canInteract()) return;
@@ -559,14 +620,18 @@
   }
 
   function onBank() {
+    if (syncFromSave()) return;
     if (!canInteract()) return;
     doBank();
   }
 
   function onDieClick(e) {
-    if (!canInteract()) return;
-    var i = Number(e.currentTarget.dataset.index);
-    if (G.toggle(state, i)) { persist(); render(); }
+    toggleDie(Number(e.currentTarget.dataset.index));
+  }
+
+  function toggleDie(i) {
+    if (syncFromSave()) return;
+    if (canInteract() && G.toggle(state, i)) { persist(); render(); }
   }
 
   // ---------------------------------------------------------------- CPU
@@ -588,7 +653,12 @@
   function cpuStep() {
     cpuTimer = null;
     if (!state || state.over || animating || holding || !G.current(state).cpu) return;
+    // Paused while the page isn't on screen (another tab, the phone's home screen): the computer
+    // carries on when you come back, so you never miss its turn. It also means two open tabs
+    // can't both play the computer's turn.
+    if (document.hidden) return;
     if ($('dlg-new').open || $('dlg-dev').open) { scheduleCpu(); return; }  // pause while a setup dialog is open
+    if (syncFromSave()) return;
     var t = state.turn;
     if (t.phase === 'ready') { doRoll(); return; }
     if (t.phase === 'bust') { doEndBust(); return; }
@@ -809,14 +879,8 @@
 
   function startGame(setup) {
     Store.saveSettings(setup);
-    clearTimeout(cpuTimer);
-    cpuTimer = null;
-    clearTimeout(holdTimer);
-    animating = false;
-    holding = false;
-    logShownUpTo = null;
+    resetPlay();
     state = G.create(setup);
-    renderedRollId = null;
     persist();
     render();
     Sound.play('pass');   // the dice handed to the first player
@@ -1117,7 +1181,7 @@
       var k = e.key.toLowerCase();
       if (k >= '1' && k <= '6') {
         var i = Number(k) - 1;
-        if (canInteract() && G.toggle(state, i)) { persist(); render(); }
+        toggleDie(i);
         e.preventDefault();
       } else if (k === 'r') { onRoll(); e.preventDefault(); }
       else if (k === 'b') { onBank(); e.preventDefault(); }
@@ -1146,11 +1210,24 @@
     if (window.ResizeObserver) new ResizeObserver(updateFit).observe(document.body);
     if (!Store.available()) toast('This browser is blocking storage, so games won’t be saved.');
 
+    // Another tab changed the game: pick it up now, rather than at this tab's next move.
+    window.addEventListener('storage', function (e) {
+      if (e.key === null || e.key === Store.sessionKey) syncFromSave();
+    });
+    // Back on the page (switched tabs or apps, or restored from the back/forward cache):
+    // catch up with any change made meanwhile, then let a waiting computer carry on.
+    window.addEventListener('pageshow', function (e) { if (e.persisted) syncFromSave(); });
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) return;
+      if (!syncFromSave()) scheduleCpu();
+    });
+
+    saveOk = Store.available();
     var saved = Store.loadSession();
-    var restored = false;
+    var restored = false, fixes = [];
     if (G.isValid(saved)) {
       try {
-        G.repair(saved);   // re-derive the turn phase etc. from the saved dice
+        fixes = G.repair(saved);   // re-derive the turn phase etc. from the saved dice
         restored = true;
       } catch (e) {
         restored = false;  // unreadable save: start fresh rather than load a broken game
@@ -1158,11 +1235,9 @@
     }
     if (restored) {
       state = saved;
-      if (state.over && !state.recorded) {
-        if (!state.rigged) Store.addGame(G.summary(state));
-        state.recorded = true;
-      }
-      persist();
+      // Only write it back if loading changed something: a plain reload leaves the save alone
+      // (so it doesn't disturb a game going on in another tab).
+      if (recordIfOver() || fixes.length) persist();
       render();
       if (!state.over) scheduleCpu(1200);   // picks up quietly where it left off
     } else {

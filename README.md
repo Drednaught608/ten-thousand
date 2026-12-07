@@ -41,7 +41,7 @@ Three pairs don't score (that's Farkle, not Ten Thousand). Four and five 1s aren
 
 ## Saving
 
-The game is saved to `localStorage` after every action:
+The game is saved to `localStorage` after every action, silently (you're only told if saving stops working):
 
 - `tenthousand.session.v1`: the game in progress, including dice on the table and your current selection. Reload or close the tab and you pick up exactly where you left off.
 - `tenthousand.records.v1`: finished games, used for the Records screen (biggest single turn, fewest turns to the target in solo games, player standings, recent games).
@@ -76,7 +76,7 @@ python tools/build-sounds.py "SFX Pack - Rolling Dice.zip" kenney_casino-audio.z
 
 The script needs ffmpeg. `--synth-only` rebuilds just the synthesized sounds, without the zips; name some to rebuild only those (`--synth-only straight six-kind`). You can also replace any MP3 with your own recording of the same name, then run `python tools/build-sounds.py --bundle` to rebuild `sounds.js` (no ffmpeg needed for that).
 
-Browsers block audio until the page gets its first click, tap or key press, so a computer turn right after loading is silent until you interact. On iPhone and iPad, Web Audio follows the silent switch, so the game is quiet while the phone is on silent.
+The game tries to have sound from the moment the page opens, so a game reloaded on the computer's turn isn't silent. Whether that's allowed is the browser's call: Chrome and Edge usually allow it on a site you've played before, but Safari and every iPhone and iPad browser block audio until the first tap, click or key press anywhere on the page. Sounds asked for before then are skipped, not saved up. On iPhone and iPad, Web Audio follows the silent switch, so the game is quiet while the phone is on silent.
 
 ## Dev menu
 
@@ -88,7 +88,7 @@ Open the page with `?dev` on the end of the address (`index.html?dev`, or `https
 
 When the next roll uses fewer than six dice, only the first ones count. A pill on the table shows what the next roll is set to, and clicking it reopens the menu. Computer players roll the chosen faces too.
 
-Dev mode is only for testing, so it never reads or writes localStorage. It keeps its own game, records, settings, mute setting and chosen faces in the tab's `sessionStorage` instead. They survive a reload, so you can change code and refresh without losing your test setup, and they're gone when you close the tab. Each tab gets its own dev game, and your real game is still there when you drop `?dev`. The header shows "Dev: saved in this tab" where it normally says "Saved", and people default to "Dev" (or "Dev 1", "Dev 2"…) instead of "Player". Without `?dev`, none of this shows.
+Dev mode is only for testing, so it never reads or writes localStorage. It keeps its own game, records, settings, mute setting and chosen faces in the tab's `sessionStorage` instead. They survive a reload, so you can change code and refresh without losing your test setup, and they're gone when you close the tab. Each tab gets its own dev game, and your real game is still there when you drop `?dev`. People default to "Dev" (or "Dev 1", "Dev 2"…) instead of "Player". Without `?dev`, none of this shows.
 
 ## Deploying to GitHub Pages
 
@@ -129,7 +129,13 @@ The scoring rules, turn logic, dice selection, save repair and dev-mode storage 
 node tests/run.js
 ```
 
-It also plays 300 computer-only games, saving and reloading the state at every step, and exits with an error if anything fails.
+It also plays 300 computer-only games, saving and reloading the state at every step, and exits with an error if anything fails. The save tests check that a reload can't undo a roll or a bust, that a second tab can't play over the game, and that randomly damaged saves either load as a sound game or are refused. For a longer hunt through damaged saves, set `FUZZ_RUNS` (and optionally `FUZZ_SEED`), for example `FUZZ_RUNS=50000 node tests/run.js`.
+
+## Saving
+
+The game is saved the moment anything changes, before it's shown: a roll is saved before the dice start tumbling, so reloading mid-roll shows the same dice, and a bust stays a bust. The computer's moves are worked out from the saved dice, so it plays the same after a reload. Nothing random happens when a game loads.
+
+The saved game is the one true game. Every save gets a new stamp, and before any move (a roll, a bank, picking a die, a computer move) the page checks the saved stamp is still the one it wrote. If another tab, or the same page restored from the browser's back/forward cache, has moved the game on, the page picks that up instead of acting on its old copy, so a second tab can't roll again over a bad roll. Other open tabs also update as soon as the game changes. The computer pauses while the page isn't on screen and carries on when you come back. A finished game is added to the records once, keyed by its id.
 
 ## Files
 

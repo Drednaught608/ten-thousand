@@ -27,7 +27,7 @@
   var Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   var data = TenK.SoundData || {};
 
-  var ctx = null;        // the AudioContext, made on the first tap or key press
+  var ctx = null;        // the AudioContext, made as the page opens (or on the first tap)
   var buffers = {};      // name -> decoded AudioBuffer
   var failed = {};       // name -> true when it couldn't be decoded (use <audio> instead)
   var elements = {};     // name -> <audio> element for the fallback
@@ -103,6 +103,20 @@
     } catch (e) { /* try again on the next gesture */ }
   }
 
+  /**
+   * Try to have sound from the moment the page opens, not just from the first tap, so a game
+   * reloaded on the computer's turn isn't silent. Whether that's allowed is up to the browser:
+   * Chrome and Edge let a site you've played on before start sound by itself, and others carry
+   * a click over a reload. Where it isn't allowed (Safari, every iPhone browser), the context
+   * just waits, paused, and the first tap or key press anywhere on the page wakes it (unlock).
+   * Nothing is queued in the meantime, so no pile of old sounds plays at that first tap.
+   */
+  function startEarly() {
+    if (!Ctx || ctx || muted) return;
+    try { ctx = new Ctx(); } catch (e) { return; }
+    decodeAll(ctx);
+  }
+
   ['touchend', 'pointerdown', 'mousedown', 'keydown', 'click'].forEach(function (type) {
     document.addEventListener(type, unlock, { capture: true, passive: true });
   });
@@ -148,6 +162,7 @@
   function setMuted(m) {
     muted = !!m;
     if (Store.setItem) Store.setItem(KEY, muted ? 'off' : 'on');
+    if (!muted) unlock();   // turning sound on is a tap, so it can wake the context right away
   }
 
   TenK.Sound = {
@@ -155,8 +170,11 @@
     setMuted: setMuted,
     isMuted: function () { return muted; },
     /** 'webaudio' or 'audio-element': which way sounds are played (for testing). */
-    mode: function () { return Ctx && Object.keys(data).length ? 'webaudio' : 'audio-element'; }
+    mode: function () { return Ctx && Object.keys(data).length ? 'webaudio' : 'audio-element'; },
+    /** 'running', 'suspended' (waiting for a tap), or 'none' (not made yet) (for testing). */
+    state: function () { return ctx ? ctx.state : 'none'; }
   };
 
   predecode();
+  startEarly();
 })(window.TenK = window.TenK || {});

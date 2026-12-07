@@ -214,6 +214,8 @@
       var on = t.selected.indexOf(i) >= 0;
       d.classList.toggle('selected', on);
       d.setAttribute('aria-pressed', on ? 'true' : 'false');
+      // Screen readers only hear the face once the die has landed.
+      d.setAttribute('aria-label', 'Die ' + (i + 1) + (animating ? ', rolling' : ' showing ' + t.dice[i]));
       d.classList.toggle('dead', !!mask && !mask[i]);
       d.classList.toggle('locked', !interactive);
       d.tabIndex = interactive ? 0 : -1;
@@ -336,6 +338,13 @@
     }
     var t = state.turn;
     var human = canInteract();
+
+    // While the dice are in the air the buttons keep the labels they had before the throw:
+    // "Bank 650" or "Pass the dice" would give the result away before the table shows it.
+    if (animating) {
+      roll.disabled = bank.disabled = true;
+      return;
+    }
 
     if (state.over) {
       roll.textContent = 'New game';
@@ -794,7 +803,6 @@
   /** Rematch: straight into a new game with the same players and settings, no setup screen. */
   function rematch() {
     startGame(currentSetup());
-    toast('Rematch! Good luck.');
   }
 
   function startGame(setup) {
@@ -1084,10 +1092,7 @@
       buildPlayerRows(readPlayerRows(), Number($('ng-count').value));
     });
     $('dlg-new').addEventListener('close', function () {
-      if ($('dlg-new').returnValue === 'start') {
-        startGame(readSetup());
-        toast('New game started. Good luck!');
-      }
+      if ($('dlg-new').returnValue === 'start') startGame(readSetup());
       $('dlg-new').returnValue = '';
     });
     $('dlg-over').addEventListener('close', function () {

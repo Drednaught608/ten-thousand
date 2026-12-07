@@ -24,6 +24,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 html, body { margin: 0; }
 
@@ -377,8 +378,76 @@ kbd {
 .table-banner.bust { color: #ff6d62; top: 17%; font-size: clamp(1.8rem, 5vw, 2.8rem); }
 .table-banner.pointers { color: var(--pointers); }
 .table-banner.final { color: var(--gold-2); }
+.banner-sub {
+  display: block;
+  margin-top: .18em;
+  font: 800 .55em/1 system-ui, sans-serif;
+  letter-spacing: .14em;
+  text-align: center;
+  color: #fff;
+  -webkit-text-stroke: 0;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .8);
+}
+/* The two all-six-dice combos sit on a dark plate so they read clearly over the dice. */
+.table-banner.straight, .table-banner.jackpot {
+  padding: .28em .6em .32em;
+  border-radius: .35em;
+  background: rgba(14, 11, 8, .82);
+  -webkit-text-stroke: 0;
+}
+.table-banner.straight {
+  color: #8fd8ff;
+  border: 2px solid rgba(143, 216, 255, .7);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .55), 0 0 22px rgba(143, 216, 255, .35);
+}
+.table-banner.jackpot {
+  color: var(--gold-2);
+  font-size: clamp(1.7rem, 6vw, 3.3rem);
+  border: 2px solid var(--gold);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .55), 0 0 30px rgba(255, 190, 70, .55);
+  text-shadow: 0 0 18px rgba(255, 210, 110, .7);
+}
+.table-banner.jackpot.show { animation: jackpot-glow .55s ease-in-out .35s 4 alternate; }
+@keyframes jackpot-glow { to { filter: brightness(1.35) drop-shadow(0 0 12px rgba(255, 220, 120, .9)); } }
 
 .table.busted .die { filter: grayscale(.45) brightness(.8); }
+
+/* Three (or more) of a kind: the group glows for a moment and its score floats up. */
+.die.combo { animation: combo-glow 1s ease-out; }
+.die.combo.ones { animation: combo-glow-ones 1.25s ease-out; }
+@keyframes combo-glow {
+  0%   { filter: drop-shadow(0 0 0 rgba(255, 214, 120, 0)); }
+  30%  { filter: drop-shadow(0 0 10px rgba(255, 214, 120, .95)) brightness(1.08); }
+  100% { filter: drop-shadow(0 0 0 rgba(255, 214, 120, 0)); }
+}
+@keyframes combo-glow-ones {
+  0%   { filter: drop-shadow(0 0 0 rgba(255, 196, 60, 0)); }
+  20%  { filter: drop-shadow(0 0 16px rgba(255, 196, 60, 1)) brightness(1.15); }
+  45%  { filter: drop-shadow(0 0 6px rgba(255, 196, 60, .6)) brightness(1.04); }
+  65%  { filter: drop-shadow(0 0 16px rgba(255, 196, 60, 1)) brightness(1.15); }
+  100% { filter: drop-shadow(0 0 0 rgba(255, 196, 60, 0)); }
+}
+.score-pop {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+  white-space: nowrap;
+  font: 800 1.2rem/1 Georgia, serif;
+  color: var(--gold-2);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, .65), 0 0 10px rgba(0, 0, 0, .7);
+  animation: score-pop 1.25s ease-out forwards;
+}
+.score-pop.big {
+  font-size: 1.7rem;
+  color: #ffe08a;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, .65), 0 0 12px rgba(0, 0, 0, .7), 0 0 22px rgba(255, 196, 60, .8);
+}
+@keyframes score-pop {
+  0%   { opacity: 0; transform: translate(-50%, -40%) scale(.7); }
+  15%  { opacity: 1; transform: translate(-50%, -80%) scale(1.06); }
+  70%  { opacity: 1; transform: translate(-50%, -170%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -220%) scale(1); }
+}
 .table.busted { box-shadow: inset 0 0 60px rgba(120, 0, 0, .55), inset 0 0 0 2px rgba(224, 82, 74, .5); }
 
 /* ---------------------------------------------------------------- 3D dice */
@@ -629,6 +698,39 @@ select:focus, input[type=text]:focus { outline: 2px solid var(--gold); outline-o
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
+/* ---------------------------------------------------------------- dev menu (?dev) */
+
+.dev-btn { color: #c9d7ff; }
+.dev-pill {
+  position: absolute;
+  left: 22px; top: 20px;
+  z-index: 6;
+  font: 700 .72rem/1 system-ui, sans-serif;
+  letter-spacing: .04em;
+  color: #c9d7ff;
+  background: rgba(43, 53, 83, .92);
+  border: 1px solid #4a5a8a;
+  border-radius: 999px;
+  padding: 5px 10px;
+  cursor: pointer;
+}
+.dev-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.dev-faces { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 10px; }
+.dev-face {
+  width: 48px; height: 48px;
+  display: flex; align-items: center; justify-content: center;
+  padding: 0;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.dev-face:hover { border-color: var(--gold); }
+.dev-face.unused { opacity: .35; }
+.dev-face .mini-die { animation: none; }
+.dev-random { font: 700 1.3rem Georgia, serif; color: var(--muted); }
+.dev-every { display: flex; align-items: center; gap: 8px; font-size: .9rem; color: var(--muted); }
+
 /* ---------------------------------------------------------------- phones */
 /* Last in the file so these override the base rules above. */
 
@@ -653,6 +755,10 @@ select:focus, input[type=text]:focus { outline: 2px solid var(--gold); outline-o
   .hint { min-height: 2.6em; }   /* room for a wrapped hint */
   /* iOS zooms in on any text field under 16px when you tap it. */
   select, input[type=text] { font-size: 16px; }
+  /* Dev menu: all six dice on one row. */
+  .dev-faces { gap: 6px; flex-wrap: nowrap; }
+  .dev-face { width: 40px; height: 40px; }
+  .dev-face .mini-die { width: 32px; height: 32px; padding: 5px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

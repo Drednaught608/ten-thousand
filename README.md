@@ -47,7 +47,7 @@ The game is saved to `localStorage` after every action:
 - `tenthousand.settings.v1`: the last game setup.
 - `tenthousand.sound.v1`: whether sound is on.
 
-Keys are prefixed so they don't collide with other projects on the same `username.github.io` origin.
+Keys are prefixed so they don't collide with other projects on the same `username.github.io` origin. The [dev menu](#dev-menu) mode (`?dev`) never touches any of them; it uses `sessionStorage` instead.
 
 ## Sound effects
 
@@ -59,16 +59,35 @@ The sounds are MP3 files in `sounds/`. `sounds/sounds.js` holds the same files a
 | `pass.mp3` | the dice pass to the next player: the dice being scooped up |
 | `bust.mp3` | a roll with no scoring dice: a short thunk |
 | `pointers.mp3` | a roll where every die scores: a quick rising chime |
+| `three-kind.mp3` | three or more 2s to 6s in a roll: a soft two-note chime |
+| `three-ones.mp3` | three or more 1s in a roll (1,000): a coin-like "ka-ching" |
+| `straight.mp3` | a 1-2-3-4-5-6 straight: a quick run up the scale |
+| `six-kind.mp3` | six of a kind (10,000): a rising fanfare into a ringing chord with sparkles |
+| `game-over.mp3` | the results screen opening: a calm three-note phrase settling home |
 
-The dice recordings come from two free CC0 packs, listed in [sounds/CREDITS.md](sounds/CREDITS.md). `tools/build-sounds.py` turns them into these files. It trims each clip, lines up the first impact with the on-screen landing, evens out the volume, and synthesizes the bust sound and the all-pointers chime. To rebuild, download both zips and run:
+A roll plays one of these, biggest first: six of a kind (with a "Ten Thousand!" banner, the game's namesake), a straight (with a "Straight! 2,000" banner), all pointers, three 1s, then another three of a kind. Six of a kind and a straight always use all six dice, so they take the place of the all-pointers banner and chime. Any other all-pointers roll plays the all-pointers chime, even if it includes three 1s or another three of a kind. When a three (or more) of a kind isn't all pointers, its dice also glow for a moment and their score floats up off them (brighter for three 1s).
+
+The dice recordings come from two free CC0 packs, listed in [sounds/CREDITS.md](sounds/CREDITS.md). `tools/build-sounds.py` turns them into these files. It trims each clip, lines up the first impact with the on-screen landing, evens out the volume, and synthesizes the bust sound and the chimes and jingles. To rebuild, download both zips and run:
 
 ```
 python tools/build-sounds.py "SFX Pack - Rolling Dice.zip" kenney_casino-audio.zip
 ```
 
-The script needs ffmpeg. `--synth-only` rebuilds just the two synthesized sounds, without the zips. You can also replace any MP3 with your own recording of the same name, then run `python tools/build-sounds.py --bundle` to rebuild `sounds.js` (no ffmpeg needed for that).
+The script needs ffmpeg. `--synth-only` rebuilds just the synthesized sounds, without the zips; name some to rebuild only those (`--synth-only straight six-kind`). You can also replace any MP3 with your own recording of the same name, then run `python tools/build-sounds.py --bundle` to rebuild `sounds.js` (no ffmpeg needed for that).
 
 Browsers block audio until the page gets its first click, tap or key press, so a computer turn right after loading is silent until you interact. On iPhone and iPad, Web Audio follows the silent switch, so the game is quiet while the phone is on silent.
+
+## Dev menu
+
+Open the page with `?dev` on the end of the address (`index.html?dev`, or `https://you.github.io/ten-thousand/?dev`) to add a **Dev** button to the header. It opens a menu where you can:
+
+- pick the faces of the next roll, die by die or from presets (Ten Thousand with six 4s or six 1s, a straight, three 1s, three, four or five of a kind, all pointers, a bust), and tick a box to use them for every roll;
+- play any of the sound effects;
+- **Reset dev session**: wipe this tab's dev game, records, settings, mute setting and chosen faces, then reload as if the tab were new (**Clear dice** only resets the chosen faces).
+
+When the next roll uses fewer than six dice, only the first ones count. A pill on the table shows what the next roll is set to, and clicking it reopens the menu. Computer players roll the chosen faces too.
+
+Dev mode is only for testing, so it never reads or writes localStorage. It keeps its own game, records, settings, mute setting and chosen faces in the tab's `sessionStorage` instead. They survive a reload, so you can change code and refresh without losing your test setup, and they're gone when you close the tab. Each tab gets its own dev game, and your real game is still there when you drop `?dev`. The header shows "Dev: saved in this tab" where it normally says "Saved", and human players default to "Dev", "Dev 2"… instead of "Player 1", "Player 2"…. Without `?dev`, none of this shows.
 
 ## Deploying to GitHub Pages
 
@@ -87,6 +106,7 @@ js/dice.js        3D dice and roll animation (TenK.Dice)
 sounds/sounds.js  the sound effects as base64 data (TenK.SoundData), generated
 js/sound.js       sound effect playback and mute (TenK.Sound)
 js/app.js         UI wiring, rendering, CPU turns
+js/dev.js         dev menu for rigging rolls and playing sounds, with ?dev (TenK.Dev)
 sounds/           sound effect MP3 files and their credits
 tools/build-sounds.py  rebuilds sounds/ from the source packs (not needed to run the game)
 ```

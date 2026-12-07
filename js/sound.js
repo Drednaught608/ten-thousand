@@ -17,8 +17,9 @@
 (function (TenK) {
   'use strict';
 
-  var NAMES = ['roll-1', 'roll-2', 'roll-3', 'roll-4', 'roll-5', 'roll-6', 'pass', 'bust', 'pointers'];
-  var VOLUME = { pass: 0.85, bust: 0.7, pointers: 0.7 };
+  var NAMES = ['roll-1', 'roll-2', 'roll-3', 'roll-4', 'roll-5', 'roll-6', 'pass', 'bust', 'pointers',
+               'three-kind', 'three-ones', 'straight', 'six-kind', 'game-over'];
+  var VOLUME = { pass: 0.85, bust: 0.7, pointers: 0.7, 'three-kind': 0.6, 'three-ones': 0.7, straight: 0.7, 'six-kind': 0.8, 'game-over': 0.7 };
   var DEFAULT_VOLUME = 0.9;
   var KEY = 'tenthousand.sound.v1';
 
@@ -32,7 +33,10 @@
   var elements = {};     // name -> <audio> element for the fallback
 
   var muted = false;
-  try { muted = window.localStorage.getItem(KEY) === 'off'; } catch (e) { /* storage blocked: sound stays on */ }
+  // Goes through storage.js, so ?dev mode stays out of localStorage. (Checked in case a cached
+  // older storage.js without getItem is loaded alongside this file.)
+  var Store = TenK.Storage || {};
+  if (Store.getItem) muted = Store.getItem(KEY) === 'off';
 
   function volumeOf(name) { return VOLUME[name] != null ? VOLUME[name] : DEFAULT_VOLUME; }
 
@@ -124,7 +128,7 @@
 
   function setMuted(m) {
     muted = !!m;
-    try { window.localStorage.setItem(KEY, muted ? 'off' : 'on'); } catch (e) { /* ignore */ }
+    if (Store.setItem) Store.setItem(KEY, muted ? 'off' : 'on');
   }
 
   TenK.Sound = {

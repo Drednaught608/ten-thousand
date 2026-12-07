@@ -12,6 +12,9 @@
 
   var state = null;
   var animating = false;
+  var logShownUpTo = null;   // while dice are in the air: how many log entries to show (no spoilers)
+  var holding = false;       // the "Final round!" banner is up: nobody rolls until it's gone
+  var holdTimer = null;
   var cpuTimer = null;
   var renderedRollId = null;
   var dieEls = [];
@@ -35,7 +38,7 @@
   }
 
   function isHumanTurn() { return !!state && !state.over && !G.current(state).cpu; }
-  function canInteract() { return isHumanTurn() && !animating; }
+  function canInteract() { return isHumanTurn() && !animating && !holding; }
   function dialogOpen() { return !!document.querySelector('dialog[open]'); }
 
   // ---------------------------------------------------------------- persistence
@@ -44,7 +47,7 @@
     if (!state) return;
     var ok = Store.saveSession(state);
     var s = $('saved');
-    s.textContent = ok ? 'Saved' : 'Not saved';
+    s.textContent = Store.devMode ? (Store.devStore === 'session' ? 'Dev: saved in this tab' : 'Dev: not saved') : (ok ? 'Saved' : 'Not saved');
     s.classList.toggle('error', !ok);
     s.classList.add('show');
     clearTimeout(savedTimer);
@@ -61,14 +64,16 @@
     toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2600);
   }
 
-  function banner(text, kind) {
+  /** Flash a banner over the table. `sub` adds a smaller second line, `ms` how long it stays. */
+  function banner(text, kind, sub, ms) {
     var b = $('table-banner');
     b.textContent = text;
+    if (sub) b.appendChild(h('span', 'banner-sub', sub));
     b.className = 'table-banner ' + kind;
     void b.offsetWidth;
     b.classList.add('show');
     clearTimeout(bannerTimer);
-    bannerTimer = setTimeout(function () { b.classList.remove('show'); }, 1700);
+    bannerTimer = setTimeout(function () { b.classList.remove('show'); }, ms || 1700);
   }
 
   // The bust banner is part of the turn state: it stays up for the whole bust
@@ -167,7 +172,7 @@
       }
       table.classList.remove('invalid', 'busted');
       empty.textContent = emptyTableMessage();
-      empty.hidden = false;
+      empty.hidden = holding;   // the "Final round!" banner has the table to itself
       return 0;
     }
     empty.hidden = true;
@@ -242,6 +247,8 @@
       if (state.players.length === 1) msg = names[0] + ' reached ' + fmt(state.target) + ' in ' + state.players[0].turns + ' turns!';
       else msg = G.winsText(names) + ' with ' + fmt(state.players[state.winners[0]].score) + '!';
       cls += ' win';
+    } else if (holding) {
+      msg = 'Final round! Everyone else gets one more turn.';
     } else if (animating) {
       msg = who + ' is rolling…';
     } else if (t.phase === 'ready') {
@@ -297,7 +304,7 @@
     var human = canInteract();
 
     if (state.over) {
-      roll.textContent = 'Play again';
+      roll.textContent = 'New game';
       roll.disabled = false;
     } else if (t.phase === 'bust') {
       roll.textContent = 'Pass the dice';
@@ -327,7 +334,10 @@
     var ol = $('log');
     ol.innerHTML = '';
     if (!state) return;
-    for (var i = state.log.length - 1; i >= 0; i--) {
+    // While the dice are still tumbling, leave out what the roll itself logged (a bust) so the
+    // log doesn't give the result away before the table shows it.
+    var count = animating && logShownUpTo != null ? Math.min(logShownUpTo, state.log.length) : state.log.length;
+    for (var i = count - 1; i >= 0; i--) {
       var e = state.log[i];
       var li = h('li', 'log-' + (e.kind || 'plain'), e.text);
       if (e.detail) li.appendChild(h('span', 'log-detail', e.detail));
@@ -338,20 +348,117 @@
   // ---------------------------------------------------------------- actions
 
   function doRoll() {
-    var res = G.roll(state, rng);
+    // The dev menu (open the page with ?dev) can choose the faces of the next roll.
+    if (!G.canRoll(state)) return;
+    logShownUpTo = state.log.length;
+    var faces = TenK.Dev ? TenK.Dev.takeRoll(G.nextRollCount(state)) : null;
+    var res = G.roll(state, faces ? riggedRng(faces) : rng);
     if (!res) return;
+    if (faces) state.rigged = true;   // a dev game: kept out of the records
     Sound.play('roll-' + state.turn.dice.length);
     persist();
     animating = true;
     var duration = render({ animate: true });
     setTimeout(function () {
       animating = false;
+      logShownUpTo = null;
       render();
       // The bust banner itself comes from render(), so it also survives a reload.
       if (res.bust) Sound.play('bust');
-      else if (res.allPointers) { banner('All pointers!', 'pointers'); Sound.play('pointers'); }
+      else celebrate(state.turn.dice, res.allPointers);
       scheduleCpu();
     }, duration);
+  }
+
+  /** An rng that gives the chosen faces in order (null for a random die), then random values. */
+  function riggedRng(faces) {
+    var i = 0;
+    return function () {
+      var f = faces[i++];
+      return f >= 1 && f <= 6 ? (f - 0.5) / 6 : rng();
+    };
+  }
+
+  /**
+   * The banner and sound for a roll that scored, biggest first. Six of a kind and a straight
+   * always use all six dice, so they replace "All pointers!". Otherwise all pointers wins, and
+   * three 1s or another three of a kind only get their chime when the roll isn't all pointers.
+   */
+  function celebrate(dice, allPointers) {
+    var combo = comboSound(dice);
+    if (combo === 'six-kind') {
+      banner('Ten Thousand!', 'jackpot', 'Six of a kind', 2800);   // the game's namesake roll
+      Sound.play('six-kind');
+    } else if (combo === 'straight') {
+      banner('Straight!', 'straight', fmt(S.STRAIGHT), 2000);
+      Sound.play('straight');
+    } else if (allPointers) {
+      banner('All pointers!', 'pointers');
+      Sound.play('pointers');
+    } else if (combo) {
+      Sound.play(combo);
+      showKinds(dice);
+    }
+  }
+
+  /**
+   * Three (or more) of a kind on a roll that isn't all pointers: the group's dice glow for a
+   * moment and their score floats up off them. Three 1s glow brighter, with a bigger number.
+   */
+  function showKinds(dice) {
+    var counts = [0, 0, 0, 0, 0, 0, 0];
+    dice.forEach(function (v) { counts[v]++; });
+    for (var face = 1; face <= 6; face++) {
+      if (counts[face] < 3) continue;
+      var idx = [];
+      dice.forEach(function (v, i) { if (v === face) idx.push(i); });
+      var els = idx.map(function (i) { return dieEls[i]; }).filter(Boolean);
+      if (!els.length) continue;
+      var ones = face === 1;
+      els.forEach(function (d) {
+        d.classList.remove('combo', 'ones');
+        void d.offsetWidth;                       // restart the animation
+        d.classList.add('combo');
+        if (ones) d.classList.add('ones');
+      });
+      setTimeout(function (els) {
+        els.forEach(function (d) { d.classList.remove('combo', 'ones'); });
+      }, 1400, els);
+      var vals = idx.map(function () { return face; });
+      scorePop(els, '+' + fmt(S.score(vals)), ones);
+    }
+  }
+
+  /** A score that floats up from the middle of some dice and fades out. */
+  function scorePop(els, text, big) {
+    var wrap = document.querySelector('.table-wrap');
+    var wr = wrap.getBoundingClientRect(), x = 0, y = 0;
+    els.forEach(function (d) {
+      var r = d.getBoundingClientRect();
+      x += r.left + r.width / 2;
+      y += r.top + r.height / 2;
+    });
+    var pop = h('div', 'score-pop' + (big ? ' big' : ''), text);
+    pop.setAttribute('aria-hidden', 'true');
+    pop.style.left = (x / els.length - wr.left) + 'px';
+    pop.style.top = (y / els.length - wr.top) + 'px';
+    wrap.appendChild(pop);
+    setTimeout(function () { if (pop.parentNode) pop.parentNode.removeChild(pop); }, 1500);
+  }
+
+  /**
+   * The best combination a roll turned up: six of a kind (10,000), a straight,
+   * three or more 1s (1,000), or three or more of another face. Null when there's none.
+   */
+  function comboSound(dice) {
+    var c = [0, 0, 0, 0, 0, 0, 0];
+    dice.forEach(function (v) { c[v]++; });
+    var most = Math.max.apply(null, c.slice(2));
+    if (c[1] >= 6 || most >= 6) return 'six-kind';
+    if (dice.length === 6 && c.slice(1).every(function (n) { return n === 1; })) return 'straight';
+    if (c[1] >= 3) return 'three-ones';
+    if (most >= 3) return 'three-kind';
+    return null;
   }
 
   function doBank() {
@@ -359,8 +466,23 @@
     if (!res) return;
     toast(res.player + ' banked ' + fmt(res.banked) + '.');
     if (!state.over) Sound.play('pass');
+    if (res.finalTriggered && !state.over) holdForBanner('Final round!', 'final', 1900);
     afterTurnChange();
-    if (res.finalTriggered) banner('Final round!', 'final');
+  }
+
+  /**
+   * Show a banner and pause the game until it's gone: no rolling (for people or the computer)
+   * and the next player's "roll the dice" prompt waits, so nobody plays under the banner.
+   */
+  function holdForBanner(text, kind, ms) {
+    holding = true;
+    banner(text, kind, null, ms);
+    clearTimeout(holdTimer);
+    holdTimer = setTimeout(function () {
+      holding = false;
+      render();
+      scheduleCpu();
+    }, ms);
   }
 
   function doEndBust() {
@@ -371,7 +493,7 @@
 
   function afterTurnChange() {
     if (state.over && !state.recorded) {
-      Store.addGame(G.summary(state));
+      if (!state.rigged) Store.addGame(G.summary(state));
       state.recorded = true;
     }
     persist();
@@ -382,7 +504,7 @@
 
   function onRoll() {
     if (!state) { openNewGame(); return; }
-    if (state.over) { rematch(); return; }
+    if (state.over) { openNewGame(); return; }   // set up with the same players and settings filled in
     if (!canInteract()) return;
     if (state.turn.phase === 'bust') doEndBust();
     else doRoll();
@@ -410,15 +532,15 @@
   function scheduleCpu(delay) {
     clearTimeout(cpuTimer);
     cpuTimer = null;
-    if (!state || state.over || animating || !G.current(state).cpu) return;
+    if (!state || state.over || animating || holding || !G.current(state).cpu) return;
     var d = delay != null ? delay : (CPU_DELAY[state.cpuSpeed] || CPU_DELAY.normal);
     cpuTimer = setTimeout(cpuStep, d);
   }
 
   function cpuStep() {
     cpuTimer = null;
-    if (!state || state.over || animating || !G.current(state).cpu) return;
-    if (document.getElementById('dlg-new').open) { scheduleCpu(); return; }  // pause while setting up a game
+    if (!state || state.over || animating || holding || !G.current(state).cpu) return;
+    if ($('dlg-new').open || $('dlg-dev').open) { scheduleCpu(); return; }  // pause while a setup dialog is open
     var t = state.turn;
     if (t.phase === 'ready') { doRoll(); return; }
     if (t.phase === 'bust') { doEndBust(); return; }
@@ -447,7 +569,11 @@
     'Rosie', 'Ruby', 'Sal', 'Stan', 'Tess', 'Vera', 'Vern', 'Walt', 'Wren', 'Zeke'
   ];
 
-  function humanDefault(i) { return 'Player ' + (i + 1); }
+  // Default names for human players: "Player 1", "Player 2"... or in dev mode (?dev) "Dev", "Dev 2"...
+  function humanDefault(i) {
+    if (Store.devMode) return i === 0 ? 'Dev' : 'Dev ' + (i + 1);
+    return 'Player ' + (i + 1);
+  }
 
   /** taken: lower-cased names to avoid. */
   function pickCpuName(taken) {
@@ -466,13 +592,13 @@
     var n = String(name || '').trim();
     if (!n) return true;
     // "Computer" / "You" were the defaults in earlier versions; treat saved ones as defaults too.
-    if (/^player \d+$/i.test(n) || /^computer( \d+)?$/i.test(n) || /^you$/i.test(n)) return true;
+    if (/^player \d+$/i.test(n) || /^dev( \d+)?$/i.test(n) || /^computer( \d+)?$/i.test(n) || /^you$/i.test(n)) return true;
     return isPoolName(n);
   }
 
   function defaultSetup() {
     return {
-      players: [{ name: humanDefault(0), cpu: false }, { name: pickCpuName({ 'player 1': true }), cpu: true }],
+      players: [{ name: humanDefault(0), cpu: false }, { name: pickCpuName({ 'player 1': true, 'dev': true }), cpu: true }],
       target: 10000, entry: 750, cpuSpeed: 'normal'
     };
   }
@@ -599,21 +725,26 @@
     };
   }
 
+  /** Rematch: straight into a new game with the same players and settings, no setup screen. */
+  function rematch() {
+    startGame(currentSetup());
+    toast('Rematch! Good luck.');
+  }
+
   function startGame(setup) {
     Store.saveSettings(setup);
     clearTimeout(cpuTimer);
     cpuTimer = null;
+    clearTimeout(holdTimer);
     animating = false;
+    holding = false;
+    logShownUpTo = null;
     state = G.create(setup);
     renderedRollId = null;
     persist();
     render();
+    Sound.play('pass');   // the dice handed to the first player
     scheduleCpu();
-  }
-
-  function rematch() {
-    startGame(currentSetup());
-    toast('New game started. Good luck!');
   }
 
   // ---------------------------------------------------------------- game over
@@ -627,14 +758,18 @@
     if (state.players.length === 1) {
       var p = state.players[0];
       title = 'You made it to ' + fmt(state.target) + '!';
-      sub = p.name + ' needed ' + p.turns + ' turns (' + p.busts + ' busts).';
+      sub = p.name + ' needed ' + p.turns + (p.turns === 1 ? ' turn (' : ' turns (') +
+        p.busts + (p.busts === 1 ? ' bust).' : ' busts).');
       var best = fewestTurns(Store.loadRecords().games, state.target, state.id);
-      if (best == null || p.turns < best) sub += ' That’s a new record!';
+      if (state.rigged || Store.devMode) { /* not a real result: no record talk */ }
+      else if (best == null || p.turns < best) sub += ' That’s a new record!';
       else sub += ' Your best is ' + best + ' turns.';
     } else {
       title = names.length > 1 ? 'It’s a tie!' : G.winsText(names) + '!';
       sub = 'Played to ' + fmt(state.target) + '.';
     }
+    if (Store.devMode) sub += ' Dev mode: this game isn’t saved to your records.';
+    else if (state.rigged) sub += ' This game used the dev menu, so it isn’t saved to your records.';
     $('over-title').textContent = title;
     $('over-sub').textContent = sub;
 
@@ -651,6 +786,7 @@
     });
     closeDialogs();
     $('dlg-over').showModal();
+    Sound.play('game-over');
   }
 
   function fewestTurns(games, target, excludeId) {
@@ -887,7 +1023,7 @@
     if (restored) {
       state = saved;
       if (state.over && !state.recorded) {
-        Store.addGame(G.summary(state));
+        if (!state.rigged) Store.addGame(G.summary(state));
         state.recorded = true;
       }
       persist();
@@ -901,6 +1037,13 @@
       openNewGame();
     }
   }
+
+  // A small window into the game for the dev menu (js/dev.js).
+  TenK.App = {
+    state: function () { return state; },
+    nextRollCount: function () { return state && !state.over ? G.nextRollCount(state) : 6; },
+    closeDialogs: closeDialogs
+  };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();

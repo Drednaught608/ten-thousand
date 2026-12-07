@@ -7,11 +7,12 @@ The dice sounds are real recordings from two CC0 (public domain) packs:
       https://halfwitsfailedcrits.itch.io/sfx-pack-rolling-dice
   * "Casino Audio" by Kenney
       https://kenney.nl/assets/casino-audio
-The bust and all-pointers sounds are synthesized here.
+The bust sound and the chimes and jingles for scoring rolls are synthesized here.
 
 Usage (download the two zips first; they are not kept in the repo):
     python tools/build-sounds.py "SFX Pack - Rolling Dice.zip" kenney_casino-audio.zip
-    python tools/build-sounds.py --synth-only    # just bust.mp3 and pointers.mp3, no zips needed
+    python tools/build-sounds.py --synth-only    # just the synthesized sounds, no zips needed
+    python tools/build-sounds.py --synth-only straight six-kind    # or only some of them
     python tools/build-sounds.py --bundle        # only rebuild sounds.js from the MP3s
 
 Needs ffmpeg on PATH (except --bundle). Otherwise standard library only.
@@ -24,7 +25,13 @@ What it makes:
   pass.mp3                   dice scooped up off the table, with the top end eased.
   bust.mp3                   a short, dull "thunk-bwomp".
   pointers.mp3               a bright half-second chime for "All pointers!".
-  sounds.js                  every MP3 above as base64 text, which js/sound.js plays
+  three-kind.mp3             a soft two-note chime for three (or more) 2s to 6s.
+  three-ones.mp3             a coin-like "ka-ching" for three 1s (1,000).
+  straight.mp3               a quick six-note run up the scale for a 1-6 straight.
+  six-kind.mp3               a celebration for six of a kind (10,000): a rising
+                             arpeggio into a ringing chord with sparkles.
+  game-over.mp3              a calm three-note phrase settling home, for the results screen.
+  sounds.js                 every MP3 above as base64 text, which js/sound.js plays
                              through Web Audio. Run --bundle after replacing an MP3
                              with your own recording.
 """
@@ -159,29 +166,120 @@ def build_bust(dst):
     print('bust: %.2fs synthesized' % (n / SR))
 
 
+# Timbres for the synthesized notes: (frequency ratio, relative level, decay seconds) per partial.
+BELL = [(1.0, 1.0, 0.30), (2.0, 0.25, 0.12), (2.76, 0.35, 0.08), (5.4, 0.12, 0.03)]   # glockenspiel-like
+CHIME = [(1.0, 1.0, 0.40), (2.0, 0.10, 0.15), (3.0, 0.05, 0.08)]                       # soft and round
+MARIMBA = [(1.0, 1.0, 0.16), (4.0, 0.25, 0.03), (9.9, 0.05, 0.01)]                     # short and woody
+COIN = [(1.0, 1.0, 0.30), (2.0, 0.30, 0.10), (3.0, 0.20, 0.06), (4.2, 0.10, 0.03)]     # bright and metallic
+
+
+def note(out, start, freq, partials, level=1.0, ring=1.0, attack=0.003):
+    """Add one struck note to `out`: each partial plus a slightly detuned twin for shimmer."""
+    i0 = int(start * SR)
+    for ratio, amp, decay in partials:
+        decay *= ring
+        for detune in (1.0, 1.0035):
+            w = 2 * math.pi * freq * ratio * detune / SR
+            for i in range(i0, len(out)):
+                t = (i - i0) / SR
+                env = min(1.0, t / attack) * math.exp(-t / decay)
+                if env < 1e-4 and t > 0.01:
+                    break
+                out[i] += 0.5 * level * amp * env * math.sin(w * (i - i0))
+
+
 def build_pointers(dst):
     """A quick, bright rising arpeggio (C6 E6 G6 C7) with a glockenspiel-like bell tone."""
-    notes = [(0.00, 1046.5), (0.065, 1318.5), (0.13, 1568.0), (0.195, 2093.0)]
-    # Bell partials: (frequency ratio, relative level, decay seconds)
-    partials = [(1.0, 1.0, 0.30), (2.0, 0.25, 0.12), (2.76, 0.35, 0.08), (5.4, 0.12, 0.03)]
-    n = int(SR * 0.55)
-    out = [0.0] * n
-    for k, (start, f0) in enumerate(notes):
-        i0 = int(start * SR)
+    out = [0.0] * int(SR * 0.55)
+    notes = [1046.5, 1318.5, 1568.0, 2093.0]
+    for k, f in enumerate(notes):
         last = k == len(notes) - 1
-        level = 0.8 if not last else 1.0
-        for ratio, amp, decay in partials:
-            decay = decay * (1.6 if last else 1.0)       # let the top note ring a little longer
-            for detune in (1.0, 1.0035):                 # a slightly detuned twin adds shimmer
-                w = 2 * math.pi * f0 * ratio * detune / SR
-                for i in range(i0, n):
-                    t = (i - i0) / SR
-                    env = min(1.0, t / 0.003) * math.exp(-t / decay)
-                    if env < 1e-4 and t > 0.01:
-                        break
-                    out[i] += 0.5 * level * amp * env * math.sin(w * (i - i0))
+        note(out, 0.065 * k, f, BELL, level=1.0 if last else 0.8, ring=1.6 if last else 1.0)
     write_mp3(out, dst, 0.55, fade=0.05)
-    print('pointers: %.2fs synthesized' % (n / SR))
+    print('pointers: %.2fs synthesized' % (len(out) / SR))
+
+
+def build_three_kind(dst):
+    """Three of a kind (2s to 6s): a soft, quick two-note chime a fourth apart (A5, D6)."""
+    out = [0.0] * int(SR * 0.45)
+    note(out, 0.0, 880.0, CHIME, level=0.75)
+    note(out, 0.07, 1174.7, CHIME, level=1.0, ring=1.2)
+    write_mp3(out, dst, 0.42, fade=0.06)
+    print('three-kind: %.2fs synthesized' % (len(out) / SR))
+
+
+def build_three_ones(dst):
+    """Three 1s (1,000): a coin-like "ka-ching", a short B6 then a ringing E7, over a soft E6."""
+    out = [0.0] * int(SR * 0.65)
+    note(out, 0.0, 1975.5, COIN, level=0.7, ring=0.35)
+    note(out, 0.075, 2637.0, COIN, level=1.0, ring=1.3)
+    note(out, 0.075, 1318.5, CHIME, level=0.35, ring=1.2)
+    write_mp3(out, dst, 0.5, fade=0.06)
+    print('three-ones: %.2fs synthesized' % (len(out) / SR))
+
+
+def build_straight(dst):
+    """A 1-6 straight: six quick marimba notes running up (C6 D6 E6 G6 A6 C7), the last one ringing."""
+    out = [0.0] * int(SR * 0.8)
+    notes = [1046.5, 1174.7, 1318.5, 1568.0, 1760.0, 2093.0]
+    for k, f in enumerate(notes):
+        start = 0.055 * k
+        if k == len(notes) - 1:
+            note(out, start, f, MARIMBA, level=1.0, ring=1.8)
+            note(out, start, f, BELL, level=0.45, ring=1.4)      # a bell on top so it lands brightly
+        else:
+            note(out, start, f, MARIMBA, level=0.8)
+    write_mp3(out, dst, 0.55, fade=0.06)
+    print('straight: %.2fs synthesized' % (len(out) / SR))
+
+
+def build_six_kind(dst):
+    """Six of a kind (10,000): a fast run up two octaves into a big ringing C major chord, with sparkles."""
+    out = [0.0] * int(SR * 1.9)
+    run = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568.0]       # C5 E5 G5 C6 E6 G6
+    for k, f in enumerate(run):
+        note(out, 0.045 * k, f, BELL, level=0.7)
+    hit = 0.045 * len(run) + 0.02
+    for f, lvl in ((523.25, 0.55), (1046.5, 0.9), (1318.5, 0.75), (1568.0, 0.75), (2093.0, 0.9)):
+        note(out, hit, f, CHIME, level=lvl, ring=3.2)
+        note(out, hit, f, BELL, level=lvl * 0.5, ring=2.0)
+    # Sparkles: high pentatonic pings that thin out as the chord fades. Seeded, so rebuilds match.
+    seed = 2024
+    sparkle = [2093.0, 2349.3, 2637.0, 3136.0, 3520.0, 4186.0]
+    t = hit + 0.06
+    while t < 1.45:
+        seed = (seed * 1103515245 + 12345) & 0x7fffffff
+        f = sparkle[seed % len(sparkle)]
+        note(out, t, f, BELL, level=0.35 * (1.5 - t), ring=0.5)
+        t += 0.05 + 0.10 * (t - hit)
+    # A gentle tremolo on the tail makes the chord shimmer.
+    i0 = int(hit * SR)
+    for i in range(i0, len(out)):
+        out[i] *= 1.0 - 0.12 * (1 - math.cos(2 * math.pi * 7.0 * (i - i0) / SR)) / 2
+    write_mp3(out, dst, 0.65, fade=0.25)
+    print('six-kind: %.2fs synthesized' % (len(out) / SR))
+
+
+def build_game_over(dst):
+    """The results screen: a calm phrase settling home (G5, E5, then C5 with C6), softer than the chimes."""
+    out = [0.0] * int(SR * 0.9)
+    note(out, 0.0, 783.99, CHIME, level=0.7)
+    note(out, 0.11, 659.25, CHIME, level=0.7)
+    note(out, 0.22, 523.25, CHIME, level=0.85, ring=1.6)
+    note(out, 0.22, 1046.5, CHIME, level=0.45, ring=1.6)
+    note(out, 0.22, 1046.5, BELL, level=0.18, ring=1.2)      # a touch of shine on the last chord
+    write_mp3(out, dst, 0.45, fade=0.2)
+    print('game-over: %.2fs synthesized' % (len(out) / SR))
+
+
+SYNTHS = [('bust', build_bust), ('pointers', build_pointers), ('three-kind', build_three_kind),
+          ('three-ones', build_three_ones), ('straight', build_straight), ('six-kind', build_six_kind),
+          ('game-over', build_game_over)]
+
+
+def build_synths():
+    for name, fn in SYNTHS:
+        fn(os.path.join(OUT, name + '.mp3'))
 
 
 def write_mp3(samples, dst, peak_level, fade):
@@ -200,7 +298,7 @@ def write_mp3(samples, dst, peak_level, fade):
     shutil.rmtree(os.path.dirname(tmp), ignore_errors=True)
 
 
-BUNDLE_NAMES = ['roll-%d' % n for n in range(1, 7)] + ['pass', 'bust', 'pointers']
+BUNDLE_NAMES = ['roll-%d' % n for n in range(1, 7)] + ['pass'] + [name for name, _ in SYNTHS]
 
 
 def write_bundle():
@@ -233,9 +331,14 @@ def main(argv):
     if argv == ['--bundle']:
         write_bundle()
         return
-    if argv in (['--synth-only'], ['--bust-only']):
-        build_bust(os.path.join(OUT, 'bust.mp3'))
-        build_pointers(os.path.join(OUT, 'pointers.mp3'))
+    if argv and argv[0] in ('--synth-only', '--bust-only'):
+        only = argv[1:]           # optionally just some of them: --synth-only straight six-kind
+        unknown = [n for n in only if n not in dict(SYNTHS)]
+        if unknown:
+            sys.exit('Unknown sound %s. Synthesized sounds: %s' % (', '.join(unknown), ', '.join(dict(SYNTHS))))
+        for name, fn in SYNTHS:
+            if not only or name in only:
+                fn(os.path.join(OUT, name + '.mp3'))
         write_bundle()
         return
     if len(argv) != 2:
@@ -249,8 +352,7 @@ def main(argv):
         for n in range(1, 7):
             build_roll(os.path.join(work, 'Roll %dd6.wav' % n), n, os.path.join(OUT, 'roll-%d.mp3' % n))
         build_pass(os.path.join(work, 'dice-grab-1.ogg'), os.path.join(OUT, 'pass.mp3'))
-        build_bust(os.path.join(OUT, 'bust.mp3'))
-        build_pointers(os.path.join(OUT, 'pointers.mp3'))
+        build_synths()
         write_bundle()
     finally:
         shutil.rmtree(work, ignore_errors=True)

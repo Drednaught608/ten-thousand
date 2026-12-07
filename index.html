@@ -39,6 +39,7 @@
       <button type="button" class="btn small" id="btn-new">New game</button>
       <button type="button" class="btn small ghost" id="btn-records">Records</button>
       <button type="button" class="btn small ghost" id="btn-rules">Rules</button>
+      <button type="button" class="btn small ghost dev-btn" id="btn-dev" hidden>Dev</button>
     </nav>
   </header>
 
@@ -79,6 +80,7 @@
         <div id="table" class="table"></div>
         <div id="table-empty" class="table-empty"></div>
         <div id="table-banner" class="table-banner" aria-hidden="true"></div>
+        <button type="button" id="dev-pill" class="dev-pill" title="Open the dev menu" hidden></button>
       </div>
 
       <div class="kept">
@@ -154,8 +156,8 @@
       <ol id="over-list" class="over-list"></ol>
       <div class="dialog-actions">
         <button type="submit" class="btn ghost" value="close">Close</button>
-        <button type="submit" class="btn ghost" value="new">Change setup</button>
-        <button type="submit" class="btn primary" value="rematch">Play again</button>
+        <button type="submit" class="btn ghost" value="new">New game</button>
+        <button type="submit" class="btn primary" value="rematch">Rematch</button>
       </div>
     </form>
   </dialog>
@@ -205,6 +207,24 @@
     </form>
   </dialog>
 
+  <!-- Dev menu: only shown when the page is opened with ?dev (see js/dev.js) -->
+  <dialog id="dlg-dev" class="dialog">
+    <form method="dialog">
+      <h2>Dev menu</h2>
+      <p class="muted small-text">Choose the faces for the next roll. Click a die to change it (? is random), or pick a preset. <span id="dev-count"></span> Dev mode never touches your real saved game, records or settings. Its own game and choices are kept in this tab, so they survive a reload but not closing the tab.</p>
+      <div id="dev-presets" class="dev-buttons"></div>
+      <div id="dev-faces" class="dev-faces"></div>
+      <label class="dev-every"><input type="checkbox" id="dev-every"> Use these faces for every roll</label>
+      <h3>Sounds</h3>
+      <div id="dev-sounds" class="dev-buttons"></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn danger ghost" id="dev-reset" title="Wipe this tab’s dev game, records, settings and chosen faces, then reload">Reset dev session</button>
+        <button type="button" class="btn ghost" id="dev-clear">Clear dice</button>
+        <button type="submit" class="btn primary" value="close">Done</button>
+      </div>
+    </form>
+  </dialog>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="js/scoring.js"></script>
@@ -215,5 +235,6 @@
   <script src="sounds/sounds.js"></script>
   <script src="js/sound.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/dev.js"></script>
 </body>
 </html>

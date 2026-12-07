@@ -52,7 +52,7 @@ Keys are prefixed so they don't collide with other projects on the same `usernam
 
 ## Sound effects
 
-The sounds are MP3 files in `sounds/`. `sounds/sounds.js` holds the same files as base64 text, and `js/sound.js` plays them through the Web Audio API. A plain script file loads from `file://` too, where fetching the MP3s would be blocked. Web Audio only needs unlocking once, by the first tap or key press, then plays instantly with no further gestures, so phones also hear the computer's turns. If Web Audio isn't available, the MP3s play through `<audio>` elements instead.
+The sounds are MP3 files in `sounds/`. `sounds/sounds.js` holds the same files as base64 text, and `js/sound.js` plays them through the Web Audio API. A plain script file loads from `file://` too, where fetching the MP3s would be blocked. Web Audio only needs unlocking once, by the first tap or key press, then plays instantly with no further gestures, so phones also hear the computer's turns. Unlocking takes a moment on iPhone, so a sound asked for during that first tap (the first throw) is queued and plays as soon as audio is ready instead of being dropped. If Web Audio isn't available, the MP3s play through `<audio>` elements instead.
 
 | File | When it plays |
 |---|---|

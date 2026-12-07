@@ -65,6 +65,13 @@
     try { decodeAll(new Offline(2, 1, 44100)); } catch (e) { /* decoded later, when the context is made */ }
   }
 
+  // Waking the context up is asynchronous: a tap on Roll both wakes it (unlock) and asks for
+  // the dice sound (play) before it has finished waking. Sounds asked for during that moment
+  // are queued and play as soon as it's running; if waking fails they're dropped, so stale
+  // sounds never pile up.
+  var waking = 0;      // > 0 while a resume() is under way (a counter, so an older one can't clear a newer one)
+  var queued = [];     // sources started while waking
+
   /**
    * Called on every tap, click and key press. The first one creates the AudioContext (browsers
    * only let it start during a gesture). Later ones resume it if the system suspended it, for
@@ -78,8 +85,16 @@
     }
     if (ctx.state === 'running') return;
     try {
+      var token = ++waking;
+      var settle = function (ok) {
+        if (token !== waking) return;          // a newer resume() is in charge now
+        waking = 0;
+        if (!ok || ctx.state !== 'running') queued.forEach(function (src) { try { src.stop(); } catch (e) { /* ignore */ } });
+        queued = [];
+      };
       var p = ctx.resume();
-      if (p && typeof p.catch === 'function') p.catch(function () {});
+      if (p && typeof p.then === 'function') p.then(function () { settle(true); }, function () { settle(false); });
+      else settle(ctx.state === 'running');
       // Older iOS also wants a sound started inside the gesture: one silent sample.
       var s = ctx.createBufferSource();
       s.buffer = ctx.createBuffer(1, 1, 22050);
@@ -112,9 +127,12 @@
     if (muted || NAMES.indexOf(name) < 0) return;
     var webAudio = Ctx && data[name] && !failed[name];
     if (!webAudio) { playElement(name); return; }
-    // Before the first gesture (or while suspended) skip the sound rather than queue it:
-    // a suspended context would play every queued sound at once when it resumes.
-    if (!ctx || ctx.state !== 'running' || !buffers[name]) return;
+    // Before the first gesture, or while suspended with nothing waking it, skip the sound
+    // rather than queue it: a suspended context would play every queued sound at once when it
+    // resumes much later. While it's waking (the first tap), queue it instead (see unlock).
+    if (!ctx || !buffers[name]) return;
+    var wakingUp = ctx.state !== 'running';
+    if (wakingUp && !waking) return;
     try {
       var src = ctx.createBufferSource();
       var gain = ctx.createGain();
@@ -123,6 +141,7 @@
       src.connect(gain);
       gain.connect(ctx.destination);
       src.start(0);
+      if (wakingUp) queued.push(src);
     } catch (e) { /* ignore */ }
   }
 

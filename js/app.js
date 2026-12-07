@@ -1157,10 +1157,7 @@
       }
       persist();
       render();
-      if (!state.over) {
-        toast('Welcome back! Your game was restored.');
-        scheduleCpu(1200);
-      }
+      if (!state.over) scheduleCpu(1200);   // picks up quietly where it left off
     } else {
       render();
       openNewGame();

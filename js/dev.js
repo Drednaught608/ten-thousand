@@ -108,7 +108,8 @@
   function open() {
     if (TenK.App) TenK.App.closeDialogs();
     renderFaces();
-    $('dlg-dev').showModal();
+    if (TenK.App) TenK.App.showDialog($('dlg-dev'));
+    else $('dlg-dev').showModal();
   }
 
   function init() {

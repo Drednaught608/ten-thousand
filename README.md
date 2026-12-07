@@ -17,7 +17,7 @@ Everything is plain HTML, CSS and JavaScript. There is no build step, no npm and
 - On phones, the game fits on one screen without scrolling, and when it fits, page scrolling and the bounce are switched off so a swipe never drags the screen (a screen too short for the game still scrolls). The scoreboard shrinks to a row of small squares along the bottom, and the dice table takes whatever room is left. The header buttons, plus **Scoring** and **Game log** (which are side panels on wider screens), are in the menu behind the ☰ icon at the top right.
 - The rules open with the scoring table folded away under **Scoring**, one tap to expand.
 
-Each game has 1–6 players, and any of them can be a computer. People default to "Player 1", "Player 2" and so on. Ticking Computer swaps a default name for a random one from a name pool, never one already used by another player. Names you type yourself are left alone. You can also choose the target (2,500 / 5,000 / 10,000), the opening minimum, and how fast the computer plays.
+Each game has 1–6 players, and any of them can be a computer. Name boxes start empty, with the name each player will get shown as a grey hint. People without a typed name are numbered among themselves, in order: just "Player" if there's one, otherwise "Player 1", "Player 2" and so on ("Dev" in dev mode). Computer players get a random name from a pool, never one another player already has. Leave a box empty to use its hint, or type a name, which is remembered for the next game. Ticking Computer swaps an empty box's hint between the two kinds; a typed name is left alone. You can also choose the target (2,500 / 5,000 / 10,000), the opening minimum, and how fast the computer plays.
 
 ## Scoring
 
@@ -88,7 +88,7 @@ Open the page with `?dev` on the end of the address (`index.html?dev`, or `https
 
 When the next roll uses fewer than six dice, only the first ones count. A pill on the table shows what the next roll is set to, and clicking it reopens the menu. Computer players roll the chosen faces too.
 
-Dev mode is only for testing, so it never reads or writes localStorage. It keeps its own game, records, settings, mute setting and chosen faces in the tab's `sessionStorage` instead. They survive a reload, so you can change code and refresh without losing your test setup, and they're gone when you close the tab. Each tab gets its own dev game, and your real game is still there when you drop `?dev`. The header shows "Dev: saved in this tab" where it normally says "Saved", and human players default to "Dev", "Dev 2"… instead of "Player 1", "Player 2"…. Without `?dev`, none of this shows.
+Dev mode is only for testing, so it never reads or writes localStorage. It keeps its own game, records, settings, mute setting and chosen faces in the tab's `sessionStorage` instead. They survive a reload, so you can change code and refresh without losing your test setup, and they're gone when you close the tab. Each tab gets its own dev game, and your real game is still there when you drop `?dev`. The header shows "Dev: saved in this tab" where it normally says "Saved", and people default to "Dev" (or "Dev 1", "Dev 2"…) instead of "Player". Without `?dev`, none of this shows.
 
 ## Deploying to GitHub Pages
 

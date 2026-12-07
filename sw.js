@@ -13,7 +13,7 @@
  * VERSION is updated together with the ?v= links in index.html by
  * tools/bump-version.py; a new version starts a fresh cache and drops the old one.
  */
-var VERSION = '8';
+var VERSION = '10';
 var CACHE = 'tenthousand-' + VERSION;
 
 // Everything the game needs to start offline. (The MP3s are only a fallback, so

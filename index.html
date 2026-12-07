@@ -26,6 +26,14 @@
       document.head.appendChild(link);
     })();
 
+    // Keep the page hidden until js/app.js has drawn the game, so the half-built layout never
+    // flashes on screen while the scripts load. A fallback shows it anyway after 4 seconds.
+    (function () {
+      var root = document.documentElement;
+      root.classList.add('loading');
+      setTimeout(function () { root.classList.remove('loading'); }, 4000);
+    })();
+
     // Opened from the home screen (installed app), not in a browser tab: no pinch zoom, and the
     // page colours that iOS uses around the status bar match the header (see css/style.css).
     // In a normal browser tab, pinch zoom still works.
@@ -42,7 +50,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="css/style.css?v=8">
+  <link rel="stylesheet" href="css/style.css?v=10">
 </head>
 <body>
   <header class="topbar">
@@ -293,14 +301,14 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="js/scoring.js?v=8"></script>
-  <script src="js/storage.js?v=8"></script>
-  <script src="js/game.js?v=8"></script>
-  <script src="js/ai.js?v=8"></script>
-  <script src="js/dice.js?v=8"></script>
-  <script src="sounds/sounds.js?v=8"></script>
-  <script src="js/sound.js?v=8"></script>
-  <script src="js/app.js?v=8"></script>
-  <script src="js/dev.js?v=8"></script>
+  <script src="js/scoring.js?v=10"></script>
+  <script src="js/storage.js?v=10"></script>
+  <script src="js/game.js?v=10"></script>
+  <script src="js/ai.js?v=10"></script>
+  <script src="js/dice.js?v=10"></script>
+  <script src="sounds/sounds.js?v=10"></script>
+  <script src="js/sound.js?v=10"></script>
+  <script src="js/app.js?v=10"></script>
+  <script src="js/dev.js?v=10"></script>
 </body>
 </html>

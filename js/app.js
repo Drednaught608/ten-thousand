@@ -608,10 +608,14 @@
     'Rosie', 'Ruby', 'Sal', 'Stan', 'Tess', 'Vera', 'Vern', 'Walt', 'Wren', 'Zeke'
   ];
 
-  // Default names for human players: "Player 1", "Player 2"... or in dev mode (?dev) "Dev", "Dev 2"...
-  function humanDefault(i) {
-    if (Store.devMode) return i === 0 ? 'Dev' : 'Dev ' + (i + 1);
-    return 'Player ' + (i + 1);
+  /**
+   * Default name for the n-th of `total` people without a typed name: just "Player" when
+   * there's one, otherwise "Player 1", "Player 2"... counting only those people, in order
+   * (not by box). Dev mode (?dev) uses "Dev" the same way.
+   */
+  function humanDefault(n, total) {
+    var base = Store.devMode ? 'Dev' : 'Player';
+    return total > 1 ? base + ' ' + n : base;
   }
 
   /** taken: lower-cased names to avoid. */
@@ -626,18 +630,22 @@
     return CPU_NAMES.some(function (c) { return c.toLowerCase() === n; });
   }
 
-  /** A name the game filled in (not one the player typed), so the Computer toggle may swap it. */
+  /**
+   * A name the game made up rather than one someone typed: "Player 2", a computer's pooled
+   * name, or in dev mode "Dev 2". Those go back to being hints in an empty box next time.
+   */
   function isDefaultName(name) {
     var n = String(name || '').trim();
     if (!n) return true;
     // "Computer" / "You" were the defaults in earlier versions; treat saved ones as defaults too.
-    if (/^player \d+$/i.test(n) || /^dev( \d+)?$/i.test(n) || /^computer( \d+)?$/i.test(n) || /^you$/i.test(n)) return true;
+    if (/^player( \d+)?$/i.test(n) || /^computer( \d+)?$/i.test(n) || /^you$/i.test(n)) return true;
+    if (Store.devMode && /^dev( \d+)?$/i.test(n)) return true;
     return isPoolName(n);
   }
 
   function defaultSetup() {
     return {
-      players: [{ name: humanDefault(0), cpu: false }, { name: pickCpuName({ 'player 1': true, 'dev': true }), cpu: true }],
+      players: [{ name: '', cpu: false }, { name: pickCpuName({}), cpu: true }],
       target: 10000, entry: 750, cpuSpeed: 'normal'
     };
   }
@@ -653,47 +661,56 @@
     return saved && Array.isArray(saved.players) && saved.players.length ? saved : defaultSetup();
   }
 
+  /** Each row: the name typed in it ('' if blank), whether it's a computer, and its hint. */
   function readPlayerRows() {
     return Array.prototype.map.call(document.querySelectorAll('#ng-players .ng-row'), function (row) {
       var input = row.querySelector('input[type=text]');
-      return { name: input.value, cpu: row.querySelector('input[type=checkbox]').checked, auto: input.dataset.auto === '1' };
+      return { typed: input.value.trim(), cpu: row.querySelector('input[type=checkbox]').checked, hint: input.placeholder };
     });
   }
 
-  /** Lower-cased names in every name box except `except`. */
+  /** Lower-cased names every other row will use (typed, or else its hint), except `except`'s. */
   function namesInOtherRows(except) {
     var taken = {};
     Array.prototype.forEach.call(document.querySelectorAll('#ng-players input[type=text]'), function (input) {
-      var v = input.value.trim().toLowerCase();
+      var v = (input.value.trim() || input.placeholder).toLowerCase();
       if (input !== except && v) taken[v] = true;
     });
     return taken;
   }
 
+  /**
+   * The player rows of the New game popup. A name someone typed is kept in its box. Otherwise
+   * the box is left empty and shows the name it will get as a grey hint: "Player" / "Player 1",
+   * "Player 2"... for people (numbered among the people with empty boxes; "Dev" in dev mode),
+   * a name from the pool for a computer. Leaving a box empty uses its hint; ticking Computer
+   * swaps the hint between the two kinds, and the people's numbers update as boxes change.
+   *
+   * `players` come either from a game or saved setup ({ name, cpu }: made-up names go back to
+   * being hints) or from the rows already on screen ({ typed, cpu, hint }).
+   */
   function buildPlayerRows(players, count) {
     var box = $('ng-players');
     box.innerHTML = '';
     var rows = [];
-    for (var r = 0; r < count; r++) rows.push(players[r] || { name: '', cpu: r > 0, auto: true });
+    for (var r = 0; r < count; r++) {
+      var p = players[r] || { cpu: r > 0 };
+      var name = String(p.name || '').trim();
+      rows.push({
+        typed: p.typed != null ? p.typed : (isDefaultName(name) ? '' : name),
+        cpu: !!p.cpu,
+        hint: p.hint || (p.cpu && isPoolName(name) ? name : '')
+      });
+    }
 
-    // Fill in default names: "Player N" for people, a pooled name for computers.
+    // Computers keep their pooled name as the hint unless another row has it. (People's hints
+    // are filled in by refreshPeopleHints below.)
     var taken = {};
-    rows.forEach(function (p) { if (p.name && p.name.trim()) taken[p.name.trim().toLowerCase()] = true; });
-    rows.forEach(function (p, i) {
-      var auto = p.auto != null ? p.auto : isDefaultName(p.name);
-      var name = (p.name || '').trim();
-      if (auto) {
-        // Keep a computer's pooled name; anything else becomes the right default for the row.
-        var wanted = p.cpu ? (isPoolName(name) ? name : '') : humanDefault(i);
-        if (!wanted) {
-          delete taken[name.toLowerCase()];
-          wanted = pickCpuName(taken);
-        }
-        if (wanted.toLowerCase() !== name.toLowerCase()) delete taken[name.toLowerCase()];
-        name = wanted;
-        taken[name.toLowerCase()] = true;
-      }
-      rows[i] = { name: name, cpu: p.cpu, auto: auto };
+    rows.forEach(function (p) { if (p.typed) taken[p.typed.toLowerCase()] = true; });
+    rows.forEach(function (p) {
+      if (!p.cpu) { p.hint = ''; return; }
+      if (!isPoolName(p.hint) || taken[p.hint.toLowerCase()]) p.hint = pickCpuName(taken);
+      taken[p.hint.toLowerCase()] = true;
     });
 
     rows.forEach(function (p, i) {
@@ -702,21 +719,18 @@
       var input = document.createElement('input');
       input.type = 'text';
       input.maxLength = 20;
-      input.value = p.name;
-      input.placeholder = humanDefault(i);
-      input.dataset.auto = p.auto ? '1' : '0';
+      input.value = p.typed;
+      input.placeholder = p.hint;
       input.setAttribute('aria-label', 'Player ' + (i + 1) + ' name');
-      // Typing your own name stops the Computer toggle from renaming this row; clearing it re-enables that.
-      input.addEventListener('input', function () { input.dataset.auto = input.value.trim() ? '0' : '1'; });
+      input.addEventListener('input', refreshPeopleHints);   // typing or clearing a name renumbers the rest
 
       var lab = h('label', 'ng-cpu');
       var cb = document.createElement('input');
       cb.type = 'checkbox';
-      cb.checked = !!p.cpu;
+      cb.checked = p.cpu;
       cb.addEventListener('change', function () {
-        if (input.dataset.auto !== '1') return;
-        input.value = cb.checked ? pickCpuName(namesInOtherRows(input)) : humanDefault(i);
-        input.placeholder = humanDefault(i);
+        if (cb.checked) input.placeholder = pickCpuName(namesInOtherRows(input));
+        refreshPeopleHints();
       });
       lab.appendChild(cb);
       lab.appendChild(document.createTextNode(' Computer'));
@@ -724,6 +738,18 @@
       row.appendChild(lab);
       box.appendChild(row);
     });
+    refreshPeopleHints();
+  }
+
+  /** Number the people with empty boxes among themselves: "Player", or "Player 1", "Player 2"... */
+  function refreshPeopleHints() {
+    var people = Array.prototype.filter.call(document.querySelectorAll('#ng-players .ng-row'), function (row) {
+      return !row.querySelector('input[type=checkbox]').checked;
+    }).map(function (row) { return row.querySelector('input[type=text]'); });
+    var blank = people.filter(function (input) { return !input.value.trim(); });
+    blank.forEach(function (input, k) { input.placeholder = humanDefault(k + 1, blank.length); });
+    // A person with a typed name keeps a sensible hint in case the box is cleared again.
+    people.forEach(function (input) { if (input.value.trim()) input.placeholder = humanDefault(blank.length + 1, blank.length + 1); });
   }
 
   function selectValue(sel, value) {
@@ -741,16 +767,17 @@
     buildPlayerRows(setup.players, setup.players.length);
     $('ng-warn').hidden = !(state && !state.over && state.log.length > 2);
     closeDialogs();
-    $('dlg-new').showModal();
+    showDialog($('dlg-new'));
   }
 
   function readSetup() {
     var rows = readPlayerRows();
     var used = {};
-    rows.forEach(function (r) { if (r.name.trim()) used[r.name.trim().toLowerCase()] = true; });
+    rows.forEach(function (r) { used[(r.typed || r.hint).toLowerCase()] = true; });
     var seen = {};
     var players = rows.map(function (r, i) {
-      var name = r.name.trim() || (r.cpu ? pickCpuName(used) : humanDefault(i));
+      // A blank box gets the name its hint showed.
+      var name = r.typed || r.hint || (r.cpu ? pickCpuName(used) : humanDefault(1, 1));
       var base = name, n = 2;
       while (seen[name.toLowerCase()]) name = base + ' ' + (n++);
       seen[name.toLowerCase()] = used[name.toLowerCase()] = true;
@@ -824,7 +851,7 @@
       ol.appendChild(li);
     });
     closeDialogs();
-    $('dlg-over').showModal();
+    showDialog($('dlg-over'));
     Sound.play('game-over');
   }
 
@@ -945,7 +972,7 @@
   function openRecords() {
     renderRecords();
     closeDialogs();
-    $('dlg-records').showModal();
+    showDialog($('dlg-records'));
   }
 
   function closeDialogs() {
@@ -1003,7 +1030,27 @@
     return c;
   }
 
+  /**
+   * Popups would normally put the cursor in their first control when they open, which on a
+   * phone pops up the keyboard or a picker straight away. Point that at each popup's heading
+   * instead: it can take focus (for screen readers and the keyboard) but types nothing.
+   */
+  function quietDialogFocus() {
+    Array.prototype.forEach.call(document.querySelectorAll('dialog h2'), function (h2) {
+      h2.tabIndex = -1;
+      h2.setAttribute('autofocus', '');
+    });
+  }
+
+  /** Open a popup with its heading focused (some browsers ignore autofocus on a heading). */
+  function showDialog(d) {
+    d.showModal();
+    var h2 = d.querySelector('h2');
+    if (h2 && document.activeElement !== h2) h2.focus({ preventScroll: true });
+  }
+
   function bind() {
+    quietDialogFocus();
     $('btn-roll').addEventListener('click', onRoll);
     $('btn-bank').addEventListener('click', onBank);
     $('btn-new').addEventListener('click', openNewGame);
@@ -1017,19 +1064,19 @@
     $('btn-rules').addEventListener('click', function () {
       closeDialogs();
       $('rules-scoring').open = false;   // the rules come first; scoring is one tap away
-      $('dlg-rules').showModal();
+      showDialog($('dlg-rules'));
     });
     // Phones: Scoring and Game log live in the menu instead of the side panels.
     $('scoring-body').appendChild(copyOf($('scoring-content')));
     $('btn-scoring').addEventListener('click', function () {
       closeDialogs();
       $('scoring-game').textContent = state ? 'This game: ' + targetText().replace(/^F/, 'f') + '.' : '';
-      $('dlg-scoring').showModal();
+      showDialog($('dlg-scoring'));
     });
     $('btn-log').addEventListener('click', function () {
       closeDialogs();
       fillLog($('log-full'));
-      $('dlg-log').showModal();
+      showDialog($('dlg-log'));
       $('log-full').scrollTop = 0;
     });
 
@@ -1118,13 +1165,19 @@
       render();
       openNewGame();
     }
+    // The page has been hidden while loading (index.html); show it once this first screen is
+    // laid out, two frames later, so nothing half-built flickers into view.
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () { document.documentElement.classList.remove('loading'); });
+    });
   }
 
   // A small window into the game for the dev menu (js/dev.js).
   TenK.App = {
     state: function () { return state; },
     nextRollCount: function () { return state && !state.over ? G.nextRollCount(state) : 6; },
-    closeDialogs: closeDialogs
+    closeDialogs: closeDialogs,
+    showDialog: showDialog
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

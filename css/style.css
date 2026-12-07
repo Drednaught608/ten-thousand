@@ -30,6 +30,11 @@
 
 html, body { margin: 0; }
 
+/* Hidden until the game has drawn its first screen (see index.html and js/app.js), then a
+   quick fade in, so the half-built layout never flickers into view on start-up. */
+html.loading body { visibility: hidden; opacity: 0; }
+body { transition: opacity .15s ease-out; }
+
 /* No double-tap zoom, so tapping dice quickly never zooms the page, and taps register right
    away even while pinch-zoomed in (the browser has no double tap to wait for). Pinch zoom
    still works. */
@@ -685,6 +690,10 @@ html:has(dialog[open]), html:has(dialog[open]) body { overflow: hidden; }
 .dialog.wide { width: min(760px, calc(100vw - 24px)); }
 .dialog::backdrop { background: rgba(8, 6, 4, .7); backdrop-filter: blur(3px); }
 .dialog h2 { font-size: 1.4rem; margin-bottom: 14px; }
+/* Popups start focused on their heading (js/app.js), not on a field, so a phone doesn't pop up
+   its keyboard or a picker the moment one opens. The heading needs no focus ring. */
+.dialog h2:focus { outline: none; }
+input[type=text]::placeholder { color: var(--muted); opacity: .75; }
 /* The buttons stay in view at the bottom of a popup that scrolls. */
 .dialog-actions {
   position: sticky;

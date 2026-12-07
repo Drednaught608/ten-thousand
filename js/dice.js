@@ -72,9 +72,12 @@
     shadow.className = 'die-shadow';
     var cube = document.createElement('div');
     cube.className = 'cube';
-    ['x', 'y', 'z'].forEach(function (axis) {
+    // A slightly smaller, less rounded solid cube just inside the faces. The faces' rounded
+    // corners leave a small hole where three of them meet; this fills it, so the die reads
+    // as one solid piece instead of six cards with gaps at the corners.
+    FACES.forEach(function (f) {
       var core = document.createElement('div');
-      core.className = 'core core-' + axis;
+      core.className = 'core core-' + f[0];
       cube.appendChild(core);
     });
     FACES.forEach(function (f) { cube.appendChild(face(f[1], 'face face-' + f[0])); });

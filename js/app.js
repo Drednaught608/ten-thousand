@@ -17,6 +17,7 @@
   var holdTimer = null;
   var cpuTimer = null;
   var renderedRollId = null;
+  var renderedKept = null;   // the dice the Set aside tray is showing
   var dieEls = [];
   var bannerTimer = null, toastTimer = null, savedTimer = null;
 
@@ -279,15 +280,32 @@
     status.className = cls;
   }
 
+  /**
+   * The Set aside tray. It only changes when a roll moves dice into it (or a new turn empties
+   * it), so it's left alone otherwise: selecting dice doesn't redraw or flash it, and only the
+   * newly added dice pop in.
+   */
   function renderKept() {
     var k = $('kept');
-    k.innerHTML = '';
     var t = state ? state.turn : null;
-    if (!t || !t.kept.length) {
+    var kept = t ? t.kept.slice() : [];
+    var prev = renderedKept;
+    if (prev && prev.length === kept.length && prev.every(function (v, i) { return v === kept[i]; })) return;
+    renderedKept = kept;
+
+    if (!kept.length) {
+      k.innerHTML = '';
       k.appendChild(h('span', 'muted small-text', 'Dice you set aside appear here.'));
       return;
     }
-    t.kept.forEach(function (v) { k.appendChild(Dice.mini(v)); });
+    var grew = prev && prev.length < kept.length && prev.every(function (v, i) { return v === kept[i]; });
+    if (!grew || !prev.length) k.innerHTML = '';
+    kept.forEach(function (v, i) {
+      if (grew && i < prev.length) return;          // already showing
+      var m = Dice.mini(v);
+      if (!grew && prev !== null && prev.length) m.classList.add('still');
+      k.appendChild(m);
+    });
   }
 
   function renderControls() {
@@ -1006,7 +1024,21 @@
     });
   }
 
+  /**
+   * Offline play for the installed game (see sw.js). Only over http(s): browsers don't run
+   * service workers for file://, so a local copy works exactly as before.
+   */
+  function registerServiceWorker() {
+    if (!('serviceWorker' in navigator) || !/^https?:$/.test(window.location.protocol)) return;
+    var go = function () {
+      navigator.serviceWorker.register('sw.js').catch(function () { /* offline play just isn't available */ });
+    };
+    if (document.readyState === 'complete') go();
+    else window.addEventListener('load', go);
+  }
+
   function init() {
+    registerServiceWorker();
     bind();
     if (!Store.available()) toast('This browser is blocking storage, so games won’t be saved.');
 

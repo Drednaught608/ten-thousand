@@ -93,6 +93,39 @@ Dev mode is only for testing, so it never reads or writes localStorage. It keeps
 
 Push the repo, then go to **Settings → Pages** and choose **Deploy from a branch**, with `main` and `/ (root)`. No build is needed.
 
+### Before each release: bump the version
+
+GitHub Pages lets browsers cache files for about 10 minutes, so right after a deploy a returning player could get some new files and some old ones, which can break the game until the cache expires. Every stylesheet and script link in `index.html` ends in `?v=<version>`. Change the version and browsers fetch fresh copies of everything at once. Before pushing a release, run:
+
+```
+python tools/bump-version.py
+```
+
+It counts the version up (1 → 2), updating all the links and the offline cache name in `sw.js` together. `python tools/bump-version.py 2.0` sets a version of your choice, and `--check` prints the current one. Opening the game from `file://` ignores the `?v=` part, so it doesn't matter there.
+
+## Installing on a phone
+
+Served over https (GitHub Pages), the game can be added to a phone's home screen. It then opens full-screen without browser bars and works offline:
+
+- **iPhone / iPad (Safari):** Share → **Add to Home Screen**.
+- **Android (Chrome):** menu → **Add to Home screen** or **Install app**.
+
+This uses `manifest.webmanifest`, the icons in `icons/`, and a service worker, `sw.js`. The service worker is network-first: it always asks the server first and only answers from its cache when offline, so a new version shows up as soon as it's published. It's skipped entirely when the page is opened from `file://`, which plays exactly as before, just without the install option.
+
+On iPhone and iPad, the home-screen app keeps its own saved game and records, separate from the same page in Safari.
+
+The icons are drawn by `python tools/make-icons.py` (standard library only), if you ever want to change them.
+
+## Tests
+
+The scoring rules, turn logic, dice selection, save repair and dev-mode storage have tests that need only Node.js (no npm or packages):
+
+```
+node tests/run.js
+```
+
+It also plays 300 computer-only games, saving and reloading the state at every step, and exits with an error if anything fails.
+
 ## Files
 
 ```
@@ -108,7 +141,13 @@ js/sound.js       sound effect playback and mute (TenK.Sound)
 js/app.js         UI wiring, rendering, CPU turns
 js/dev.js         dev menu for rigging rolls and playing sounds, with ?dev (TenK.Dev)
 sounds/           sound effect MP3 files and their credits
+sw.js             service worker for offline play when installed (http(s) only)
+manifest.webmanifest  install details for Add to Home Screen
+icons/            app icons for phones
+tests/run.js      tests: node tests/run.js
 tools/build-sounds.py  rebuilds sounds/ from the source packs (not needed to run the game)
+tools/bump-version.py  bumps the ?v= version before a release
+tools/make-icons.py    draws icons/ (not needed to run the game)
 ```
 
-The scripts load in that order as classic `<script>` tags and share one global, `window.TenK`.
+The scripts in `js/` (and `sounds/sounds.js`) load in that order as classic `<script>` tags and share one global, `window.TenK`.

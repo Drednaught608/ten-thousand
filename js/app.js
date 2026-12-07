@@ -105,7 +105,18 @@
     renderControls();
     renderLog();
     renderBanner();
+    updateFit();
     return duration;
+  }
+
+  /**
+   * When the whole game fits on the screen there's nothing to scroll, so scrolling and the
+   * rubber-band bounce are switched off (html.fits-screen in the CSS): a swipe on a phone
+   * never drags the page around. A screen too short for the game scrolls as normal.
+   */
+  function updateFit() {
+    var root = document.documentElement;
+    root.classList.toggle('fits-screen', root.scrollHeight <= window.innerHeight + 1);
   }
 
   function renderScoreboard() {
@@ -113,8 +124,7 @@
     sb.innerHTML = '';
     if (!state) { $('target-info').textContent = 'No game in progress.'; return; }
 
-    $('target-info').textContent = 'First to ' + fmt(state.target) + ' · ' +
-      (state.entry ? fmt(state.entry) + ' to get on the board' : 'no opening minimum');
+    $('target-info').textContent = targetText();
 
     var max = 0;
     state.players.forEach(function (p) { if (p.score > max) max = p.score; });
@@ -150,6 +160,12 @@
       li.appendChild(h('div', 'player-notes', notes.join(' · ')));
       sb.appendChild(li);
     });
+  }
+
+  function targetText() {
+    if (!state) return 'No game in progress.';
+    return 'First to ' + fmt(state.target) + ' · ' +
+      (state.entry ? fmt(state.entry) + ' to get on the board' : 'no opening minimum');
   }
 
   function emptyTableMessage() {
@@ -348,8 +364,13 @@
     }
   }
 
+  /** The game log: the side panel, and the popup phones open from the menu (while it's open). */
   function renderLog() {
-    var ol = $('log');
+    fillLog($('log'));
+    if ($('dlg-log').open) fillLog($('log-full'));
+  }
+
+  function fillLog(ol) {
     ol.innerHTML = '';
     if (!state) return;
     // While the dice are still tumbling, leave out what the roll itself logged (a bust) so the
@@ -974,6 +995,14 @@
     }
   }
 
+  /** A copy of some markup, without ids (so they stay unique). */
+  function copyOf(el) {
+    var c = el.cloneNode(true);
+    c.removeAttribute('id');
+    Array.prototype.forEach.call(c.querySelectorAll('[id]'), function (n) { n.removeAttribute('id'); });
+    return c;
+  }
+
   function bind() {
     $('btn-roll').addEventListener('click', onRoll);
     $('btn-bank').addEventListener('click', onBank);
@@ -985,7 +1014,24 @@
     renderSoundButton();
     bindMenu();
     $('btn-records').addEventListener('click', openRecords);
-    $('btn-rules').addEventListener('click', function () { closeDialogs(); $('dlg-rules').showModal(); });
+    $('btn-rules').addEventListener('click', function () {
+      closeDialogs();
+      $('rules-scoring').open = false;   // the rules come first; scoring is one tap away
+      $('dlg-rules').showModal();
+    });
+    // Phones: Scoring and Game log live in the menu instead of the side panels.
+    $('scoring-body').appendChild(copyOf($('scoring-content')));
+    $('btn-scoring').addEventListener('click', function () {
+      closeDialogs();
+      $('scoring-game').textContent = state ? 'This game: ' + targetText().replace(/^F/, 'f') + '.' : '';
+      $('dlg-scoring').showModal();
+    });
+    $('btn-log').addEventListener('click', function () {
+      closeDialogs();
+      fillLog($('log-full'));
+      $('dlg-log').showModal();
+      $('log-full').scrollTop = 0;
+    });
 
     $('ng-count').addEventListener('change', function () {
       buildPlayerRows(readPlayerRows(), Number($('ng-count').value));
@@ -1040,6 +1086,10 @@
   function init() {
     registerServiceWorker();
     bind();
+    // Re-check whether the game fits whenever the screen or the page's size changes.
+    window.addEventListener('resize', updateFit);
+    window.addEventListener('orientationchange', updateFit);
+    if (window.ResizeObserver) new ResizeObserver(updateFit).observe(document.body);
     if (!Store.available()) toast('This browser is blocking storage, so games won’t be saved.');
 
     var saved = Store.loadSession();

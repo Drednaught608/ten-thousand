@@ -42,7 +42,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="css/style.css?v=5">
+  <link rel="stylesheet" href="css/style.css?v=8">
 </head>
 <body>
   <header class="topbar">
@@ -72,6 +72,9 @@
         <span class="menu-label" id="sound-label" aria-hidden="true">Mute sound</span>
       </button>
       <button type="button" class="btn small" id="btn-new">New game</button>
+      <!-- Phones only: these live in the side panels on wider screens. -->
+      <button type="button" class="btn small ghost menu-only" id="btn-scoring">Scoring</button>
+      <button type="button" class="btn small ghost menu-only" id="btn-log">Game log</button>
       <button type="button" class="btn small ghost" id="btn-records">Records</button>
       <button type="button" class="btn small ghost" id="btn-rules">Rules</button>
       <button type="button" class="btn small ghost dev-btn" id="btn-dev" hidden>Dev</button>
@@ -222,7 +225,9 @@
         <li><strong>Opening minimum:</strong> your first bank must be at least the opening minimum (750 by default) to get on the board.</li>
         <li>When a player reaches the target (10,000), everyone else gets one final turn. Highest score wins.</li>
       </ol>
-      <h3>Scoring</h3>
+      <details class="rules-scoring" id="rules-scoring">
+        <summary>Scoring</summary>
+        <div id="scoring-content">
       <table class="rules-table">
         <tbody>
           <tr><td>Single 1</td><td>100</td></tr>
@@ -235,9 +240,35 @@
           <tr><td>Straight (1-2-3-4-5-6)</td><td>2,000</td></tr>
         </tbody>
       </table>
-      <p class="muted small-text">Three pairs don't score. Combinations only count within a single roll. Four or five 1s aren't special: three 1s score 1,000 and each extra 1 scores 100. Your game is saved in this browser automatically, so you can close the tab and pick up where you left off.</p>
+      <p class="muted small-text">Three pairs don't score. Combinations only count within a single roll. Four or five 1s aren't special: three 1s score 1,000 and each extra 1 scores 100.</p>
+        </div>
+      </details>
+      <p class="muted small-text">Your game is saved in this browser automatically, so you can close the tab and pick up where you left off.</p>
       <div class="dialog-actions">
         <button type="submit" class="btn primary" value="close">Got it</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Scoring (phones open this from the menu; the table is copied from Rules by js/app.js) -->
+  <dialog id="dlg-scoring" class="dialog">
+    <form method="dialog">
+      <h2>Scoring</h2>
+      <p id="scoring-game" class="muted small-text"></p>
+      <div id="scoring-body"></div>
+      <div class="dialog-actions">
+        <button type="submit" class="btn primary" value="close">Close</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Game log (phones open this from the menu; wider screens show it beside the table) -->
+  <dialog id="dlg-log" class="dialog">
+    <form method="dialog">
+      <h2>Game log</h2>
+      <ol id="log-full" class="log"></ol>
+      <div class="dialog-actions">
+        <button type="submit" class="btn primary" value="close">Close</button>
       </div>
     </form>
   </dialog>
@@ -262,14 +293,14 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="js/scoring.js?v=5"></script>
-  <script src="js/storage.js?v=5"></script>
-  <script src="js/game.js?v=5"></script>
-  <script src="js/ai.js?v=5"></script>
-  <script src="js/dice.js?v=5"></script>
-  <script src="sounds/sounds.js?v=5"></script>
-  <script src="js/sound.js?v=5"></script>
-  <script src="js/app.js?v=5"></script>
-  <script src="js/dev.js?v=5"></script>
+  <script src="js/scoring.js?v=8"></script>
+  <script src="js/storage.js?v=8"></script>
+  <script src="js/game.js?v=8"></script>
+  <script src="js/ai.js?v=8"></script>
+  <script src="js/dice.js?v=8"></script>
+  <script src="sounds/sounds.js?v=8"></script>
+  <script src="js/sound.js?v=8"></script>
+  <script src="js/app.js?v=8"></script>
+  <script src="js/dev.js?v=8"></script>
 </body>
 </html>

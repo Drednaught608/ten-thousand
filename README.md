@@ -14,7 +14,8 @@ Everything is plain HTML, CSS and JavaScript. There is no build step, no npm and
 - **Bank** adds your turn total to your score.
 - Keyboard: `1`–`6` toggle dice, `R` roll, `B` bank.
 - The speaker icon in the header mutes and unmutes the sound effects. The setting is remembered.
-- On phones, the header buttons (sound, New game, Records, Rules) are in the menu behind the ☰ icon at the top right.
+- On phones, the game fits on one screen without scrolling, and when it fits, page scrolling and the bounce are switched off so a swipe never drags the screen (a screen too short for the game still scrolls). The scoreboard shrinks to a row of small squares along the bottom, and the dice table takes whatever room is left. The header buttons, plus **Scoring** and **Game log** (which are side panels on wider screens), are in the menu behind the ☰ icon at the top right.
+- The rules open with the scoring table folded away under **Scoring**, one tap to expand.
 
 Each game has 1–6 players, and any of them can be a computer. People default to "Player 1", "Player 2" and so on. Ticking Computer swaps a default name for a random one from a name pool, never one already used by another player. Names you type yourself are left alone. You can also choose the target (2,500 / 5,000 / 10,000), the opening minimum, and how fast the computer plays.
 

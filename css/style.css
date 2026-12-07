@@ -134,6 +134,7 @@ body::before {
 .topbar.menu-open .menu-toggle .icon-menu { display: none; }
 .topbar.menu-open .menu-toggle .icon-close { display: block; }
 .menu-label { display: none; }
+.topnav .menu-only { display: none; }   /* Scoring and Game log: phone menu only (see phones) */
 
 /* Phones: the header buttons fold into a menu that drops down from the hamburger. */
 @media (max-width: 760px) {
@@ -659,10 +660,22 @@ body::before {
 
 /* ---------------------------------------------------------------- dialogs */
 
+/* The whole game fits on the screen (set by js/app.js): nothing to scroll, so no scrolling
+   or bounce, and a swipe never drags the page. */
+html.fits-screen, html.fits-screen body { overflow: hidden; overscroll-behavior: none; }
+/* While a popup is open, the page behind it stays put. */
+html:has(dialog[open]), html:has(dialog[open]) body { overflow: hidden; }
 .dialog {
   width: min(560px, calc(100vw - 24px));
-  max-height: calc(100vh - 40px);
-  padding: 22px 24px;
+  /* Centred in the space below the status bar (and the installed app's fade, --top-gap) and
+     above the home bar; a long popup scrolls inside itself. */
+  top: calc(var(--top-gap) + env(safe-area-inset-top, 0px));
+  bottom: env(safe-area-inset-bottom, 0px);
+  max-height: calc(100vh - var(--top-gap) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 32px);
+  max-height: calc(100dvh - var(--top-gap) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 22px 24px 0;
   color: var(--text);
   background: var(--panel);
   border: 1px solid var(--line);
@@ -672,7 +685,15 @@ body::before {
 .dialog.wide { width: min(760px, calc(100vw - 24px)); }
 .dialog::backdrop { background: rgba(8, 6, 4, .7); backdrop-filter: blur(3px); }
 .dialog h2 { font-size: 1.4rem; margin-bottom: 14px; }
-.dialog-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
+/* The buttons stay in view at the bottom of a popup that scrolls. */
+.dialog-actions {
+  position: sticky;
+  bottom: 0;
+  display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap;
+  margin: 8px -24px 0;
+  padding: 12px 24px 20px;
+  background: var(--panel);
+}
 .dialog-actions .danger { margin-right: auto; }
 
 .field-row { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
@@ -688,7 +709,8 @@ select, input[type=text] {
 select:focus, input[type=text]:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
 
 .ng-players { display: grid; gap: 8px; margin-bottom: 14px; }
-.ng-row { display: grid; grid-template-columns: 26px 1fr auto; gap: 10px; align-items: center; }
+.ng-row { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.ng-row input[type=text] { min-width: 0; width: 100%; }   /* shrinks to fit a phone instead of pushing "Computer" off */
 .ng-num {
   width: 26px; height: 26px; border-radius: 50%;
   display: grid; place-items: center;
@@ -713,6 +735,9 @@ select:focus, input[type=text]:focus { outline: 2px solid var(--gold); outline-o
 .over-list .score { font: 700 1.3rem/1 Georgia, serif; grid-row: span 2; align-self: center; }
 
 .rules { padding-left: 1.2rem; margin: 0; display: grid; gap: 6px; }
+.rules-scoring { margin: 16px 0 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+.rules-scoring summary { cursor: pointer; color: var(--gold-2); font: 700 1rem Georgia, serif; }
+#log-full { overflow: visible; }
 
 .highlights { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
 .hl-card { background: var(--panel-2); border-radius: 10px; padding: 12px; }
@@ -781,31 +806,70 @@ select:focus, input[type=text]:focus { outline: 2px solid var(--gold); outline-o
 /* Last in the file so these override the base rules above. */
 
 @media (max-width: 760px) {
-  .layout { grid-template-columns: 1fr; padding: 12px; gap: 12px; }
-  .play { order: -1; }
+  /* One screen, no scrolling: the page is exactly the screen's height, with the compact
+     scoreboard at the bottom and the dice table stretching to fill whatever room is left. The game
+     log and the scoring table move into the menu (as popups). A very short screen still
+     scrolls rather than squash the table. */
+  body { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+  /* align-items: stretch so every part is full width, even an empty table before the first roll. */
+  .layout { flex: 1 1 auto; display: flex; flex-direction: column; align-items: stretch; gap: 8px; width: 100%; }
+  .log-panel { display: none; }
+  .play { flex: 1 1 auto; min-height: 0; gap: 8px; }
+  .table-wrap { flex: 1 1 auto; display: flex; flex-direction: column; padding: 10px; min-height: 190px; border-radius: 24px; }
+  .table { flex: 1 1 auto; min-height: 0; border-radius: 16px; }
   :root { --size: 52px; }
+
+  /* Compact scoreboard: a row of small squares under the buttons, each with the name, score and progress. */
+  .scores-panel { order: 1; padding: 0; background: none; border: 0; border-radius: 0; }
+  .scores-panel h2, #target-info, .cheatsheet { display: none; }
+  .scoreboard { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+  .player { flex: 1 1 0; min-width: 74px; padding: 5px 8px 6px; border-radius: 8px; }
+  .player-top { flex-direction: column; align-items: flex-start; gap: 1px; }
+  .player-name { font-size: .72rem; max-width: 100%; }
+  .player.current .player-name::before { margin-right: 4px; }
+  .player-score { font-size: 1.05rem; }
+  .player .badge { font-size: .5rem; padding: 2px 3px; margin-left: 4px; vertical-align: 1px; }
+  .player-notes { display: none; }
+  .bar { height: 3px; margin-top: 4px; }
+  .kept { min-height: 46px; padding: 5px 12px; }
+  .kept-dice { gap: 6px; }
+  .kept .mini-die { width: 30px; height: 30px; padding: 4px; border-radius: 6px; }
   /* Roll gets the wider column, and labels stay on one line (text shrinks a little on
      narrow phones), so "Keep scoring & roll 2" vs "Keep & roll 5" never changes the height. */
   .btn.big { min-width: 0; padding: 14px 8px; white-space: nowrap; font-size: clamp(.9rem, 4.3vw, 1.05rem); }
   .keys { display: none; }
   .turn-summary { flex-wrap: nowrap; gap: 6px; }
-  .stat { min-width: 0; flex: 1; padding: 6px 8px; }
-  .stat .value { font-size: 1.25rem; }
+  .stat { min-width: 0; flex: 1; padding: 4px 8px; }
+  .stat .value { font-size: 1.2rem; }
   .op { display: none; }
   .controls { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 8px; }
-  .table { min-height: 240px; gap: 26px 28px; padding: 36px 14px; }
+  .table { gap: 22px 28px; padding: 18px 14px; }
   .topbar {
     padding: calc(10px + var(--top-gap) + env(safe-area-inset-top, 0px)) calc(12px + env(safe-area-inset-right, 0px))
              10px calc(12px + env(safe-area-inset-left, 0px));
   }
   .layout {
-    padding: 12px calc(12px + env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px))
+    padding: 8px calc(12px + env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px))
              calc(12px + env(safe-area-inset-left, 0px));
   }
   .stat .label { letter-spacing: .06em; }
   /* Status: smaller text, and always room for two lines, so selecting dice never moves the table. */
   .status { font-size: 1rem; min-height: calc(2.6em + 18px); }
-  .hint { min-height: 2.6em; }   /* room for a wrapped hint */
+  .hint { min-height: 2.6em; font-size: .8rem; margin: -2px 0 0; }   /* room for a wrapped hint */
+  /* Messages ("Dev banked 800.") drop in under the header, not over the scoreboard at the bottom. */
+  .toast {
+    top: calc(64px + var(--top-gap) + env(safe-area-inset-top, 0px));
+    bottom: auto;
+    transform: translate(-50%, -16px);
+  }
+  .toast.show { transform: translate(-50%, 0); }
+  /* The title stays on one line; the "Saved" flash has no room next to it on a phone. */
+  .brand h1 { white-space: nowrap; }
+  .saved { display: none; }
+  /* Phones get Scoring and Game log in the menu. */
+  .topbar .topnav .menu-only { display: flex; }
+  .dialog { padding-left: 18px; padding-right: 18px; }
+  .dialog-actions { margin-left: -18px; margin-right: -18px; padding-left: 18px; padding-right: 18px; }
   /* iOS zooms in on any text field under 16px when you tap it. */
   select, input[type=text] { font-size: 16px; }
   /* Dev menu: all six dice on one row. */

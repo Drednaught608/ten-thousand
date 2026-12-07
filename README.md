@@ -114,6 +114,10 @@ This uses `manifest.webmanifest`, the icons in `icons/`, and a service worker, `
 
 On iPhone and iPad, the home-screen app keeps its own saved game and records, separate from the same page in Safari.
 
+The installed app behaves a little more like a native game than the page in a browser tab: pinch zoom is off. In a normal browser tab, pinch zoom still works.
+
+Since iOS 26.1, iOS draws a shadow or fade where the status bar meets an installed web app. This is a known WebKit bug with no confirmed workaround ([301994](https://bugs.webkit.org/show_bug.cgi?id=301994), [305546](https://bugs.webkit.org/show_bug.cgi?id=305546)). The fade sits just below the status bar, over the top of the page, so the installed app adds 24px of extra space above the top bar (`--top-gap` in `css/style.css`). That keeps the logo and menu button clear of it, and the fade only covers that empty strip of header colour. A normal browser tab doesn't get the gap, since Safari doesn't draw the fade there.
+
 The icons are drawn by `python tools/make-icons.py` (standard library only), if you ever want to change them.
 
 ## Tests

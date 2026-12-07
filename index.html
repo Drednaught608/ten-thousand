@@ -25,8 +25,24 @@
       link.href = 'manifest.webmanifest';
       document.head.appendChild(link);
     })();
+
+    // Opened from the home screen (installed app), not in a browser tab: no pinch zoom, and the
+    // page colours that iOS uses around the status bar match the header (see css/style.css).
+    // In a normal browser tab, pinch zoom still works.
+    (function () {
+      var standalone = window.navigator.standalone === true ||
+        (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+      if (!standalone) return;
+      document.documentElement.classList.add('standalone');
+      var vp = document.querySelector('meta[name="viewport"]');
+      if (vp) vp.setAttribute('content', vp.getAttribute('content') + ', maximum-scale=1, user-scalable=no');
+      // iOS can ignore user-scalable=no, so also cancel its pinch gestures directly.
+      ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (type) {
+        document.addEventListener(type, function (e) { e.preventDefault(); }, { passive: false });
+      });
+    })();
   </script>
-  <link rel="stylesheet" href="css/style.css?v=2">
+  <link rel="stylesheet" href="css/style.css?v=5">
 </head>
 <body>
   <header class="topbar">
@@ -246,14 +262,14 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="js/scoring.js?v=2"></script>
-  <script src="js/storage.js?v=2"></script>
-  <script src="js/game.js?v=2"></script>
-  <script src="js/ai.js?v=2"></script>
-  <script src="js/dice.js?v=2"></script>
-  <script src="sounds/sounds.js?v=2"></script>
-  <script src="js/sound.js?v=2"></script>
-  <script src="js/app.js?v=2"></script>
-  <script src="js/dev.js?v=2"></script>
+  <script src="js/scoring.js?v=5"></script>
+  <script src="js/storage.js?v=5"></script>
+  <script src="js/game.js?v=5"></script>
+  <script src="js/ai.js?v=5"></script>
+  <script src="js/dice.js?v=5"></script>
+  <script src="sounds/sounds.js?v=5"></script>
+  <script src="js/sound.js?v=5"></script>
+  <script src="js/app.js?v=5"></script>
+  <script src="js/dev.js?v=5"></script>
 </body>
 </html>

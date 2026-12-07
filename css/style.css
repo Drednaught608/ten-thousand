@@ -2,6 +2,7 @@
 
 :root {
   --bar: #120e0b;            /* top bar, and the status bar strip in the installed app */
+  --top-gap: 0px;            /* extra room above the top bar; set in the installed app (below) */
   --bg: #16120f;
   --panel: #221c17;
   --panel-2: #2b231d;
@@ -34,6 +35,20 @@ html, body { margin: 0; }
    still works. */
 html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 * { touch-action: manipulation; }
+/* The installed app (html.standalone, set in index.html) is a game, not a page: no pinch zoom.
+   pan-x pan-y allows scrolling only, ruling out pinch and double-tap zoom. A normal browser
+   tab keeps "manipulation" above, so pinch zoom still works there. */
+html.standalone, html.standalone * { touch-action: pan-x pan-y; }
+/* iOS 26 draws its own shadow/fade where the status bar meets the page, using the page's
+   background colour (a WebKit bug, see README). In the installed app, make that colour the
+   header's, so the shadow matches the bar as closely as it can. (Scrolling keeps its normal
+   bounce: turning that off made it feel stiff and didn't help the fade.) */
+html.standalone { background-color: var(--bar); }
+/* In the installed app, iOS also lays a fade just below the status bar, over the top of the
+   page. Extra room above the bar keeps the logo and menu button clear of it. Safari's normal
+   tab doesn't do this, so the gap is only added here. Raise it if the fade still reaches them. */
+html.standalone { --top-gap: 24px; }
+
 /* Tapping and holding dice or buttons shouldn't select text or pop up the iOS callout. */
 .table, .die, .btn, .kept, .turn-summary {
   -webkit-user-select: none;
@@ -78,7 +93,7 @@ kbd {
   flex-wrap: wrap;
   /* The safe-area insets are 0 in a browser tab. In the installed app the page runs under the
      status bar (and the notch, sideways), so the bar pads itself clear of them. */
-  padding: calc(12px + env(safe-area-inset-top, 0px)) calc(20px + env(safe-area-inset-right, 0px))
+  padding: calc(12px + var(--top-gap) + env(safe-area-inset-top, 0px)) calc(20px + env(safe-area-inset-right, 0px))
            12px calc(20px + env(safe-area-inset-left, 0px));
   border-bottom: 1px solid var(--line);
   background: var(--bar);
@@ -780,7 +795,7 @@ select:focus, input[type=text]:focus { outline: 2px solid var(--gold); outline-o
   .controls { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 8px; }
   .table { min-height: 240px; gap: 26px 28px; padding: 36px 14px; }
   .topbar {
-    padding: calc(10px + env(safe-area-inset-top, 0px)) calc(12px + env(safe-area-inset-right, 0px))
+    padding: calc(10px + var(--top-gap) + env(safe-area-inset-top, 0px)) calc(12px + env(safe-area-inset-right, 0px))
              10px calc(12px + env(safe-area-inset-left, 0px));
   }
   .layout {

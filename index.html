@@ -2,17 +2,19 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Ten Thousand: Dice Game</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Ten Thousand</title>
   <meta name="description" content="Play the dice game Ten Thousand in your browser. Six dice, all pointers, busts, sound effects and computer opponents.">
-  <meta name="theme-color" content="#16120f">
+  <meta name="theme-color" content="#120e0b">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='6' y='6' width='52' height='52' rx='12' fill='%23fbf6ea'/%3E%3Ccircle cx='20' cy='20' r='5' fill='%23222'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23c4262e'/%3E%3Ccircle cx='44' cy='44' r='5' fill='%23222'/%3E%3C/svg%3E">
   <!-- Add to Home Screen: icon and app-style display on phones. -->
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <meta name="apple-mobile-web-app-title" content="Ten Thousand">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <!-- The installed app draws under the status bar; css/style.css fills that strip with the header colour. -->
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <script>
     // The manifest (install details) is only linked when served over http(s), e.g. GitHub Pages.
     // Opened from file://, browsers can't load it and would just log an error.
@@ -24,7 +26,7 @@
       document.head.appendChild(link);
     })();
   </script>
-  <link rel="stylesheet" href="css/style.css?v=1">
+  <link rel="stylesheet" href="css/style.css?v=2">
 </head>
 <body>
   <header class="topbar">
@@ -244,14 +246,14 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="js/scoring.js?v=1"></script>
-  <script src="js/storage.js?v=1"></script>
-  <script src="js/game.js?v=1"></script>
-  <script src="js/ai.js?v=1"></script>
-  <script src="js/dice.js?v=1"></script>
-  <script src="sounds/sounds.js?v=1"></script>
-  <script src="js/sound.js?v=1"></script>
-  <script src="js/app.js?v=1"></script>
-  <script src="js/dev.js?v=1"></script>
+  <script src="js/scoring.js?v=2"></script>
+  <script src="js/storage.js?v=2"></script>
+  <script src="js/game.js?v=2"></script>
+  <script src="js/ai.js?v=2"></script>
+  <script src="js/dice.js?v=2"></script>
+  <script src="sounds/sounds.js?v=2"></script>
+  <script src="js/sound.js?v=2"></script>
+  <script src="js/app.js?v=2"></script>
+  <script src="js/dev.js?v=2"></script>
 </body>
 </html>

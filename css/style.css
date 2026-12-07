@@ -1,6 +1,7 @@
 /* Ten Thousand: styles */
 
 :root {
+  --bar: #120e0b;            /* top bar, and the status bar strip in the installed app */
   --bg: #16120f;
   --panel: #221c17;
   --panel-2: #2b231d;
@@ -75,9 +76,23 @@ kbd {
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  padding: 12px 20px;
+  /* The safe-area insets are 0 in a browser tab. In the installed app the page runs under the
+     status bar (and the notch, sideways), so the bar pads itself clear of them. */
+  padding: calc(12px + env(safe-area-inset-top, 0px)) calc(20px + env(safe-area-inset-right, 0px))
+           12px calc(20px + env(safe-area-inset-left, 0px));
   border-bottom: 1px solid var(--line);
-  background: rgba(0, 0, 0, .25);
+  background: var(--bar);
+}
+/* The strip behind the status bar in the installed app: one solid colour, the same as the bar,
+   so the system's fade there has nothing to blend into, and content scrolls under it unseen. */
+body::before {
+  content: "";
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: env(safe-area-inset-top, 0px);
+  background: var(--bar);
+  z-index: 30;
+  pointer-events: none;
 }
 .brand { display: flex; align-items: center; gap: 10px; }
 .brand h1 { margin: 0; font-size: 1.5rem; color: var(--gold-2); }
@@ -198,7 +213,9 @@ kbd {
   display: grid;
   grid-template-columns: 260px minmax(0, 1fr) 260px;
   gap: 18px;
-  padding: 18px 20px 30px;
+  /* Safe-area insets keep the game clear of a phone's notch and home bar (0 in a browser tab). */
+  padding: 18px calc(20px + env(safe-area-inset-right, 0px)) calc(30px + env(safe-area-inset-bottom, 0px))
+           calc(20px + env(safe-area-inset-left, 0px));
   max-width: 1400px;
   margin: 0 auto;
   align-items: start;
@@ -695,7 +712,7 @@ select:focus, input[type=text]:focus { outline: 2px solid var(--gold); outline-o
 .toast {
   position: fixed;
   left: 50%;
-  bottom: 22px;
+  bottom: calc(22px + env(safe-area-inset-bottom, 0px));
   transform: translate(-50%, 20px);
   background: #f2ebdf;
   color: #1e1914;
@@ -762,7 +779,14 @@ select:focus, input[type=text]:focus { outline: 2px solid var(--gold); outline-o
   .op { display: none; }
   .controls { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 8px; }
   .table { min-height: 240px; gap: 26px 28px; padding: 36px 14px; }
-  .topbar { padding: 10px 12px; }
+  .topbar {
+    padding: calc(10px + env(safe-area-inset-top, 0px)) calc(12px + env(safe-area-inset-right, 0px))
+             10px calc(12px + env(safe-area-inset-left, 0px));
+  }
+  .layout {
+    padding: 12px calc(12px + env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px))
+             calc(12px + env(safe-area-inset-left, 0px));
+  }
   .stat .label { letter-spacing: .06em; }
   /* Status: smaller text, and always room for two lines, so selecting dice never moves the table. */
   .status { font-size: 1rem; min-height: calc(2.6em + 18px); }

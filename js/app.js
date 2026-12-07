@@ -248,16 +248,16 @@
       msg = prefix + (p.cpu ? who + ' is up.' : G.possessive(who) + ' turn. Roll the dice!');
     } else if (t.phase === 'bust') {
       msg = 'Bust! No scoring dice' + (t.points ? ', so ' + fmt(t.points) + ' points are lost.' : '.') +
-        (p.cpu ? '' : ' Pass the dice to end your turn.');
+        (p.cpu ? '' : ' Pass the dice.');
       cls += ' bad';
     } else if (p.cpu) {
       msg = prefix + who + ' is thinking…';
     } else if (sel.empty && G.allPointers(state)) {
-      msg = prefix + 'All pointers! Every die scores, so roll all six again' +
+      msg = prefix + 'All pointers! Roll all six again' +
         (G.bankInfo(state).ok ? ' or bank ' + fmt(t.points + k.score) : '') + '.';
       cls += ' pointers';
     } else if (sel.empty) {
-      msg = prefix + 'Roll to keep every scoring die, or click dice to pick which to keep.';
+      msg = prefix + 'Roll to keep every scoring die, or pick dice to keep.';
     } else if (!sel.valid) {
       msg = 'That selection includes dice that don’t score.';
       cls += ' bad';
@@ -785,6 +785,39 @@
     b.setAttribute('aria-label', label);
     b.title = label;
     b.classList.toggle('off', muted);
+    $('sound-label').textContent = label;
+  }
+
+  // The phone-size menu that holds the header buttons.
+  function menuOpen() { return document.querySelector('.topbar').classList.contains('menu-open'); }
+  function setMenu(open) {
+    var btn = $('btn-menu');
+    document.querySelector('.topbar').classList.toggle('menu-open', open);
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    btn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+  }
+
+  function bindMenu() {
+    $('btn-menu').addEventListener('click', function () { setMenu(!menuOpen()); });
+    // Picking an item closes the menu, except the sound toggle, so you can see it flip.
+    $('topnav').addEventListener('click', function (e) {
+      var b = e.target.closest('button');
+      if (b && b.id !== 'btn-sound') setMenu(false);
+    });
+    // A tap anywhere else closes it.
+    document.addEventListener('click', function (e) {
+      if (menuOpen() && !e.target.closest('.topbar')) setMenu(false);
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && menuOpen()) { setMenu(false); $('btn-menu').focus(); }
+    });
+    // Growing past phone width shows the buttons in the bar again.
+    if (window.matchMedia) {
+      var mq = window.matchMedia('(max-width: 760px)');
+      var onChange = function () { if (!mq.matches) setMenu(false); };
+      if (mq.addEventListener) mq.addEventListener('change', onChange);
+      else if (mq.addListener) mq.addListener(onChange);
+    }
   }
 
   function bind() {
@@ -796,6 +829,7 @@
       renderSoundButton();
     });
     renderSoundButton();
+    bindMenu();
     $('btn-records').addEventListener('click', openRecords);
     $('btn-rules').addEventListener('click', function () { closeDialogs(); $('dlg-rules').showModal(); });
 

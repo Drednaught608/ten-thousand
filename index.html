@@ -16,7 +16,15 @@
       <h1>Ten Thousand</h1>
       <span id="saved" class="saved" aria-live="polite"></span>
     </div>
-    <nav class="topnav">
+    <button type="button" class="btn small ghost icon-btn menu-toggle" id="btn-menu" aria-label="Open menu" aria-expanded="false" aria-controls="topnav">
+      <svg class="icon-menu" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <svg class="icon-close" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+    </button>
+    <nav class="topnav" id="topnav">
       <button type="button" class="btn small ghost icon-btn sound-toggle" id="btn-sound" aria-label="Mute sound" title="Mute sound">
         <svg class="icon-on" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/>
@@ -26,6 +34,7 @@
           <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/>
           <path d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
         </svg>
+        <span class="menu-label" id="sound-label" aria-hidden="true">Mute sound</span>
       </button>
       <button type="button" class="btn small" id="btn-new">New game</button>
       <button type="button" class="btn small ghost" id="btn-records">Records</button>
@@ -45,10 +54,10 @@
             <tr><td>Single 1</td><td>100</td></tr>
             <tr><td>Single 5</td><td>50</td></tr>
             <tr><td>Three 1s</td><td>1,000</td></tr>
-            <tr><td>Three of a kind</td><td>face × 100</td></tr>
-            <tr><td>Four of a kind</td><td>+ 50</td></tr>
-            <tr><td>Five of a kind</td><td>+ 50 + 50</td></tr>
-            <tr><td>Six of a kind</td><td>10,000</td></tr>
+            <tr><td>3 of a kind</td><td>face × 100</td></tr>
+            <tr><td>4 of a kind</td><td>face × 100 + 50</td></tr>
+            <tr><td>5 of a kind</td><td>face × 100 + 50 + 50</td></tr>
+            <tr><td>6 of a kind</td><td>10,000</td></tr>
             <tr><td>Straight 1–6</td><td>2,000</td></tr>
           </tbody>
         </table>
@@ -203,6 +212,7 @@
   <script src="js/game.js"></script>
   <script src="js/ai.js"></script>
   <script src="js/dice.js"></script>
+  <script src="sounds/sounds.js"></script>
   <script src="js/sound.js"></script>
   <script src="js/app.js"></script>
 </body>

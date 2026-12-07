@@ -86,6 +86,56 @@ kbd {
 .saved.show { opacity: .9; }
 .saved.error { color: var(--red); }
 .topnav { display: flex; gap: 8px; flex-wrap: wrap; }
+.topbar .menu-toggle { display: none; }
+.menu-toggle .icon-close { display: none; }
+.topbar.menu-open .menu-toggle .icon-menu { display: none; }
+.topbar.menu-open .menu-toggle .icon-close { display: block; }
+.menu-label { display: none; }
+
+/* Phones: the header buttons fold into a menu that drops down from the hamburger. */
+@media (max-width: 760px) {
+  .topbar { position: relative; z-index: 20; flex-wrap: nowrap; }
+  .topbar .menu-toggle { display: inline-flex; }
+  .topnav {
+    position: absolute;
+    top: 100%;
+    right: 8px;
+    min-width: 210px;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 2px;
+    padding: 6px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-top: 0;
+    border-radius: 0 0 12px 12px;
+    box-shadow: 0 12px 24px rgba(0, 0, 0, .5);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-10px);
+    transition: opacity .18s, transform .18s, visibility 0s .18s;
+  }
+  .topbar.menu-open .topnav {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition: opacity .18s, transform .18s;
+  }
+  .topbar .topnav .btn {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    width: 100%;
+    padding: 12px 14px;
+    font-size: 1rem;
+    text-align: left;
+    background: transparent;
+    border-color: transparent;
+  }
+  .topbar .topnav .btn:hover:not(:disabled), .topbar .topnav .btn:focus-visible { background: var(--panel-2); border-color: transparent; }
+  .menu-label { display: inline; }
+}
 
 /* ---------------------------------------------------------------- buttons */
 
@@ -149,22 +199,8 @@ kbd {
 .log-panel { max-height: calc(100vh - 120px); display: flex; flex-direction: column; }
 
 @media (max-width: 1100px) {
-  .layout { grid-template-columns: 240px minmax(0, 1fr); }
+  .layout { grid-template-columns: 260px minmax(0, 1fr); }
   .log-panel { grid-column: 1 / -1; max-height: 260px; }
-}
-@media (max-width: 760px) {
-  .layout { grid-template-columns: 1fr; padding: 12px; gap: 12px; }
-  .play { order: -1; }
-  :root { --size: 52px; }
-  .btn.big { min-width: 0; padding: 14px 10px; }
-  .keys { display: none; }
-  .turn-summary { flex-wrap: nowrap; gap: 6px; }
-  .stat { min-width: 0; flex: 1; padding: 6px 8px; }
-  .stat .value { font-size: 1.25rem; }
-  .op { display: none; }
-  .controls { display: grid; grid-template-columns: 1fr 1fr; }
-  .table { min-height: 240px; gap: 26px 28px; padding: 36px 14px; }
-  .topbar { padding: 10px 12px; }
 }
 
 /* ---------------------------------------------------------------- scoreboard */
@@ -206,14 +242,20 @@ kbd {
 .cheatsheet summary { cursor: pointer; color: var(--gold-2); font-weight: 600; }
 .cheatsheet table, .rules-table { width: 100%; border-collapse: collapse; font-size: .85rem; margin-top: 8px; }
 .cheatsheet td, .rules-table td { padding: 4px 2px; border-bottom: 1px dashed var(--line); }
-.cheatsheet td:last-child, .rules-table td:last-child { text-align: right; color: var(--gold-2); font-variant-numeric: tabular-nums; }
+.cheatsheet td:last-child, .rules-table td:last-child { text-align: right; color: var(--gold-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cheatsheet td:first-child { padding-right: 8px; }
 
 /* ---------------------------------------------------------------- play area */
 
 .play { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 
 .status {
-  min-height: 2.2em;
+  /* Always at least one full line tall (two on phones, see the media query) so a
+     shorter message doesn't pull the dice up and a longer one push them down. */
+  min-height: calc(1.3em + 18px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font: 600 1.15rem/1.3 Georgia, serif;
   text-align: center;
   padding: 8px 12px;
@@ -245,6 +287,7 @@ kbd {
 .stat .label, .kept .label {
   font-size: .68rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted);
 }
+.stat .label { white-space: nowrap; }
 .stat .value { font: 700 1.45rem/1.15 Georgia, serif; font-variant-numeric: tabular-nums; }
 .stat.total { border-color: rgba(63, 174, 106, .6); }
 .stat.total .value { color: #7fe0a4; }
@@ -462,7 +505,7 @@ kbd {
 /* ---------------------------------------------------------------- controls */
 
 .controls { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
-.hint { min-height: 1.3em; margin: -4px 0 0; text-align: center; color: #ffb3ac; font-size: .9rem; }
+.hint { min-height: 1.3em; margin: -4px 0 0; text-align: center; color: #ffb3ac; font-size: .9rem; line-height: 1.3; }
 .keys { text-align: center; margin: 0; }
 
 /* ---------------------------------------------------------------- log */
@@ -573,6 +616,30 @@ select:focus, input[type=text]:focus { outline: 2px solid var(--gold); outline-o
   text-align: center;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------------------------------------------------------------- phones */
+/* Last in the file so these override the base rules above. */
+
+@media (max-width: 760px) {
+  .layout { grid-template-columns: 1fr; padding: 12px; gap: 12px; }
+  .play { order: -1; }
+  :root { --size: 52px; }
+  /* Roll gets the wider column, and labels stay on one line (text shrinks a little on
+     narrow phones), so "Keep scoring & roll 2" vs "Keep & roll 5" never changes the height. */
+  .btn.big { min-width: 0; padding: 14px 8px; white-space: nowrap; font-size: clamp(.9rem, 4.3vw, 1.05rem); }
+  .keys { display: none; }
+  .turn-summary { flex-wrap: nowrap; gap: 6px; }
+  .stat { min-width: 0; flex: 1; padding: 6px 8px; }
+  .stat .value { font-size: 1.25rem; }
+  .op { display: none; }
+  .controls { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 8px; }
+  .table { min-height: 240px; gap: 26px 28px; padding: 36px 14px; }
+  .topbar { padding: 10px 12px; }
+  .stat .label { letter-spacing: .06em; }
+  /* Status: smaller text, and always room for two lines, so selecting dice never moves the table. */
+  .status { font-size: 1rem; min-height: calc(2.6em + 18px); }
+  .hint { min-height: 2.6em; }   /* room for a wrapped hint */
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }

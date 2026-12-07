@@ -1,56 +1,125 @@
 /*
  * Ten Thousand: sound effects.
- * Plays the MP3 files in sounds/ through <audio> elements, which (unlike
- * fetch + Web Audio) also works when the page is opened from file://.
- * Rebuild them with tools/build-sounds.py, or replace any of them
- * with a recording of the same name.
+ *
+ * Sounds play through the Web Audio API from sounds/sounds.js, which holds the
+ * MP3 files in sounds/ as base64 text. A plain <script> file loads from file://
+ * too, where fetch() of the MP3s would be blocked.
+ *
+ * Why Web Audio rather than <audio> elements: mobile Safari only lets a new
+ * <audio> element play during a tap, so sounds started by a timer (every
+ * computer turn) were dropped, and <audio> also starts late on phones. An
+ * AudioContext only needs unlocking once, by any tap or key press, and after
+ * that it plays straight away with no gesture. If Web Audio or the bundle is
+ * missing, sounds fall back to <audio> elements playing the MP3 files.
+ *
+ * Rebuild the files with tools/build-sounds.py (--bundle after replacing an MP3).
  */
 (function (TenK) {
   'use strict';
 
-  var FILES = {
-    'roll-1': 'sounds/roll-1.mp3',
-    'roll-2': 'sounds/roll-2.mp3',
-    'roll-3': 'sounds/roll-3.mp3',
-    'roll-4': 'sounds/roll-4.mp3',
-    'roll-5': 'sounds/roll-5.mp3',
-    'roll-6': 'sounds/roll-6.mp3',
-    'pass': 'sounds/pass.mp3',
-    'bust': 'sounds/bust.mp3',
-    'pointers': 'sounds/pointers.mp3'
-  };
+  var NAMES = ['roll-1', 'roll-2', 'roll-3', 'roll-4', 'roll-5', 'roll-6', 'pass', 'bust', 'pointers'];
   var VOLUME = { pass: 0.85, bust: 0.7, pointers: 0.7 };
   var DEFAULT_VOLUME = 0.9;
   var KEY = 'tenthousand.sound.v1';
 
-  var cache = {};
+  var Ctx = window.AudioContext || window.webkitAudioContext;
+  var Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  var data = TenK.SoundData || {};
+
+  var ctx = null;        // the AudioContext, made on the first tap or key press
+  var buffers = {};      // name -> decoded AudioBuffer
+  var failed = {};       // name -> true when it couldn't be decoded (use <audio> instead)
+  var elements = {};     // name -> <audio> element for the fallback
+
   var muted = false;
   try { muted = window.localStorage.getItem(KEY) === 'off'; } catch (e) { /* storage blocked: sound stays on */ }
 
-  function base(name) {
-    if (!cache[name]) {
-      var a = new Audio(FILES[name]);
-      a.preload = 'auto';
-      cache[name] = a;
-    }
-    return cache[name];
+  function volumeOf(name) { return VOLUME[name] != null ? VOLUME[name] : DEFAULT_VOLUME; }
+
+  function toArrayBuffer(b64) {
+    var bin = window.atob(b64), n = bin.length, bytes = new Uint8Array(n);
+    for (var i = 0; i < n; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes.buffer;
   }
 
-  /** Play a sound. Overlapping plays are fine; each one uses its own copy of the element. */
-  function play(name) {
-    if (muted || !FILES[name] || typeof Audio === 'undefined') return;
+  // Older Safari only has the callback form of decodeAudioData, newer browsers also return a promise.
+  function decodeAll(context) {
+    NAMES.forEach(function (name) {
+      if (!data[name]) return;
+      var ok = function (buf) { buffers[name] = buf; delete failed[name]; };
+      var bad = function () { if (!buffers[name]) failed[name] = true; };
+      try {
+        var p = context.decodeAudioData(toArrayBuffer(data[name]), ok, bad);
+        if (p && typeof p.catch === 'function') p.catch(bad);
+      } catch (e) { bad(); }
+    });
+  }
+
+  // Decode up front without an AudioContext, so the very first roll already has its sound ready.
+  function predecode() {
+    if (!Ctx || !Offline) return;
+    try { decodeAll(new Offline(2, 1, 44100)); } catch (e) { /* decoded later, when the context is made */ }
+  }
+
+  /**
+   * Called on every tap, click and key press. The first one creates the AudioContext (browsers
+   * only let it start during a gesture). Later ones resume it if the system suspended it, for
+   * example after a phone call or while the tab was in the background.
+   */
+  function unlock() {
+    if (!Ctx) return;
+    if (!ctx) {
+      try { ctx = new Ctx(); } catch (e) { Ctx = null; return; }
+      decodeAll(ctx);    // also decode with the live context, in case the offline copies aren't usable
+    }
+    if (ctx.state === 'running') return;
     try {
-      var a = base(name).cloneNode();
-      a.volume = VOLUME[name] != null ? VOLUME[name] : DEFAULT_VOLUME;
+      var p = ctx.resume();
+      if (p && typeof p.catch === 'function') p.catch(function () {});
+      // Older iOS also wants a sound started inside the gesture: one silent sample.
+      var s = ctx.createBufferSource();
+      s.buffer = ctx.createBuffer(1, 1, 22050);
+      s.connect(ctx.destination);
+      s.start(0);
+    } catch (e) { /* try again on the next gesture */ }
+  }
+
+  ['touchend', 'pointerdown', 'mousedown', 'keydown', 'click'].forEach(function (type) {
+    document.addEventListener(type, unlock, { capture: true, passive: true });
+  });
+
+  function playElement(name) {
+    if (typeof Audio === 'undefined') return;
+    try {
+      if (!elements[name]) {
+        elements[name] = new Audio('sounds/' + name + '.mp3');
+        elements[name].preload = 'auto';
+      }
+      var a = elements[name].cloneNode();
+      a.volume = volumeOf(name);
       var p = a.play();
       // Browsers refuse audio until the page has had a click or key press; that's fine to ignore.
       if (p && typeof p.catch === 'function') p.catch(function () {});
     } catch (e) { /* no audio support */ }
   }
 
-  function preload() {
-    if (typeof Audio === 'undefined') return;
-    Object.keys(FILES).forEach(base);
+  /** Play a sound. Overlapping plays are fine. */
+  function play(name) {
+    if (muted || NAMES.indexOf(name) < 0) return;
+    var webAudio = Ctx && data[name] && !failed[name];
+    if (!webAudio) { playElement(name); return; }
+    // Before the first gesture (or while suspended) skip the sound rather than queue it:
+    // a suspended context would play every queued sound at once when it resumes.
+    if (!ctx || ctx.state !== 'running' || !buffers[name]) return;
+    try {
+      var src = ctx.createBufferSource();
+      var gain = ctx.createGain();
+      src.buffer = buffers[name];
+      gain.gain.value = volumeOf(name);
+      src.connect(gain);
+      gain.connect(ctx.destination);
+      src.start(0);
+    } catch (e) { /* ignore */ }
   }
 
   function setMuted(m) {
@@ -60,11 +129,11 @@
 
   TenK.Sound = {
     play: play,
-    preload: preload,
     setMuted: setMuted,
-    isMuted: function () { return muted; }
+    isMuted: function () { return muted; },
+    /** 'webaudio' or 'audio-element': which way sounds are played (for testing). */
+    mode: function () { return Ctx && Object.keys(data).length ? 'webaudio' : 'audio-element'; }
   };
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', preload);
-  else preload();
+  predecode();
 })(window.TenK = window.TenK || {});

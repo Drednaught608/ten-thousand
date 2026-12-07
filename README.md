@@ -14,6 +14,7 @@ Everything is plain HTML, CSS and JavaScript. There is no build step, no npm and
 - **Bank** adds your turn total to your score.
 - Keyboard: `1`–`6` toggle dice, `R` roll, `B` bank.
 - The speaker icon in the header mutes and unmutes the sound effects. The setting is remembered.
+- On phones, the header buttons (sound, New game, Records, Rules) are in the menu behind the ☰ icon at the top right.
 
 Each game has 1–6 players, and any of them can be a computer. People default to "Player 1", "Player 2" and so on. Ticking Computer swaps a default name for a random one from a name pool, never one already used by another player. Names you type yourself are left alone. You can also choose the target (2,500 / 5,000 / 10,000), the opening minimum, and how fast the computer plays.
 
@@ -50,7 +51,7 @@ Keys are prefixed so they don't collide with other projects on the same `usernam
 
 ## Sound effects
 
-The sounds are MP3 files in `sounds/`, played with `<audio>` elements so they also work from `file://`:
+The sounds are MP3 files in `sounds/`. `sounds/sounds.js` holds the same files as base64 text, and `js/sound.js` plays them through the Web Audio API. A plain script file loads from `file://` too, where fetching the MP3s would be blocked. Web Audio only needs unlocking once, by the first tap or key press, then plays instantly with no further gestures, so phones also hear the computer's turns. If Web Audio isn't available, the MP3s play through `<audio>` elements instead.
 
 | File | When it plays |
 |---|---|
@@ -65,7 +66,9 @@ The dice recordings come from two free CC0 packs, listed in [sounds/CREDITS.md](
 python tools/build-sounds.py "SFX Pack - Rolling Dice.zip" kenney_casino-audio.zip
 ```
 
-The script needs ffmpeg. `--synth-only` rebuilds just the two synthesized sounds, without the zips. You can also replace any file with your own recording of the same name. Browsers block audio until the page gets its first click or key press, so a computer turn right after loading is silent until you interact.
+The script needs ffmpeg. `--synth-only` rebuilds just the two synthesized sounds, without the zips. You can also replace any MP3 with your own recording of the same name, then run `python tools/build-sounds.py --bundle` to rebuild `sounds.js` (no ffmpeg needed for that).
+
+Browsers block audio until the page gets its first click, tap or key press, so a computer turn right after loading is silent until you interact. On iPhone and iPad, Web Audio follows the silent switch, so the game is quiet while the phone is on silent.
 
 ## Deploying to GitHub Pages
 
@@ -77,10 +80,11 @@ Push the repo, then go to **Settings → Pages** and choose **Deploy from a bran
 index.html        page markup and dialogs
 css/style.css     layout, felt table, 3D dice, animations
 js/scoring.js     scoring rules (TenK.Scoring)
+js/storage.js     localStorage persistence (TenK.Storage)
 js/game.js        game state machine (TenK.Game)
 js/ai.js          computer player (TenK.AI)
-js/storage.js     localStorage persistence (TenK.Storage)
 js/dice.js        3D dice and roll animation (TenK.Dice)
+sounds/sounds.js  the sound effects as base64 data (TenK.SoundData), generated
 js/sound.js       sound effect playback and mute (TenK.Sound)
 js/app.js         UI wiring, rendering, CPU turns
 sounds/           sound effect MP3 files and their credits

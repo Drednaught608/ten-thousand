@@ -82,9 +82,14 @@
     });
     FACES.forEach(function (f) { cube.appendChild(face(f[1], 'face face-' + f[0])); });
     cube.style.transform = orientation(value);
+    // The cube sits in a holder that carries it toward you as it's thrown (css: toss-depth), so
+    // the cube's own transform is free for its spin.
+    var lift = document.createElement('div');
+    lift.className = 'lift';
+    lift.appendChild(cube);
 
     btn.appendChild(shadow);
-    btn.appendChild(cube);
+    btn.appendChild(lift);
     return btn;
   }
 

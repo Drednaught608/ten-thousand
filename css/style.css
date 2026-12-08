@@ -235,6 +235,9 @@ html { scrollbar-color: var(--scrollbar); }
 [hidden] { display: none !important; }
 
 html, body { margin: 0; }
+/* The page's own base colour. Chrome briefly shows it in any spot whose new drawing isn't ready
+   yet (rare, mid-animation); without one that was bright white. */
+html { background-color: var(--bg); }
 
 /* Hidden until the game has drawn its first screen (see index.html and js/app.js), then a
    quick fade in, so the half-built layout never flickers into view on start-up. */
@@ -1126,6 +1129,18 @@ body::before {
 }
 .die.combo::before { animation: combo-glow 1s ease-out; }
 .die.combo.ones::before { box-shadow: 0 0 20px 8px rgba(255, 196, 60, 1); animation: combo-glow-ones 1.25s ease-out; }
+/* ...and the die itself lights up for a moment, on its faces (flat, so filtering them is safe). */
+.die.combo .face, .die.combo .core { animation: combo-bright 1s ease-out; }
+.die.combo.ones .face, .die.combo.ones .core { animation: combo-bright-ones 1.25s ease-out; }
+@keyframes combo-bright {
+  0%, 100% { filter: none; }
+  30%  { filter: brightness(1.08); }
+}
+@keyframes combo-bright-ones {
+  0%, 100% { filter: none; }
+  20%, 65% { filter: brightness(1.15); }
+  45%  { filter: brightness(1.04); }
+}
 @keyframes combo-glow {
   0%   { opacity: 0; }
   30%  { opacity: 1; }
@@ -1196,10 +1211,18 @@ body::before {
 }
 .die.selected .die-shadow { transform: translateY(10px) scale(.85); opacity: .7; }
 
+/* The holder that carries the cube toward you as it's thrown (toss-depth, below). */
+.lift {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  will-change: transform;   /* a steady layer too, so nothing is rebuilt when the throw ends */
+}
 .cube {
   position: absolute;
   inset: 0;
   transform-style: preserve-3d;
+  will-change: transform;   /* its own steady layer: Chrome doesn't redraw it (blank for a frame) when a spin ends */
 }
 
 .face, .core {
@@ -1222,7 +1245,9 @@ body::before {
    the die (or a change of one) makes browsers flatten the cube into a picture for a moment,
    and Chrome can draw that frame wrong (the back faces, or the cube flattened), a brief glitch
    as the dice land. The faces are flat, so a filter on them is harmless. */
-/* The inner cube that fills the corners (see js/dice.js): just under the faces, less rounded. */
+/* The inner cube that fills the corners (see js/dice.js): just under the faces, less rounded.
+   Its panels are full size, 1px in, so they fill the hairline seams where the faces meet as
+   well as the corners. */
 .core {
   border-radius: 6%;
   background: linear-gradient(145deg, var(--die-face), var(--die-edge));
@@ -1273,17 +1298,40 @@ body::before {
 .die.selected .core { background: var(--select); }
 .table.invalid .die.selected .core { background: var(--select-bad); }
 
+/* The throw: each die fades in above where it lands, flies down, grows as it comes closer,
+   bounces and settles. The die itself only moves, turns and fades, never changes size: Chrome
+   draws a moving layer once and then moves that picture, and a change of size makes it redraw
+   it at the end; if the new drawing isn't ready for the next frame it shows a blank box where
+   the dice are (Firefox was unaffected). So the growing is done in 3D instead: the cube's holder (.lift) starts far back and comes forward (translateZ,
+   seen through the die's perspective), which looks the same, from 55% of full size up to 104%
+   and back, but needs no redraw. It's a plain transform animation, which Chrome runs on the
+   graphics card, so it stays smooth while the page is busy. Its shadow grows with it. */
 .die.tossing {
   animation: toss var(--dur, 900ms) cubic-bezier(.25, .7, .35, 1) var(--delay, 0ms) both;
 }
 @keyframes toss {
-  0%   { transform: translate(var(--fx, 0px), var(--fy, -200px)) rotate(0deg) scale(.55); opacity: 0; }
+  0%   { transform: translate(var(--fx, 0px), var(--fy, -200px)) rotate(0deg); opacity: 0; }
   12%  { opacity: 1; }
-  55%  { transform: translate(calc(var(--jx, 0px) * 1.6), calc(var(--jy, 0px) + 6px)) rotate(calc(var(--rz, 0deg) * -1.5)) scale(1.04); }
-  75%  { transform: translate(var(--jx, 0px), calc(var(--jy, 0px) - 12px)) rotate(var(--rz, 0deg)) scale(1); }
-  88%  { transform: translate(var(--jx, 0px), var(--jy, 0px)) rotate(var(--rz, 0deg)) scale(1); }
-  94%  { transform: translate(var(--jx, 0px), calc(var(--jy, 0px) - 3px)) rotate(var(--rz, 0deg)) scale(1); }
-  100% { transform: translate(var(--jx, 0px), var(--jy, 0px)) rotate(var(--rz, 0deg)) scale(1); opacity: 1; }
+  55%  { transform: translate(calc(var(--jx, 0px) * 1.6), calc(var(--jy, 0px) + 6px)) rotate(calc(var(--rz, 0deg) * -1.5)); }
+  75%  { transform: translate(var(--jx, 0px), calc(var(--jy, 0px) - 12px)) rotate(var(--rz, 0deg)); }
+  88%  { transform: translate(var(--jx, 0px), var(--jy, 0px)) rotate(var(--rz, 0deg)); }
+  94%  { transform: translate(var(--jx, 0px), calc(var(--jy, 0px) - 3px)) rotate(var(--rz, 0deg)); }
+  100% { transform: translate(var(--jx, 0px), var(--jy, 0px)) rotate(var(--rz, 0deg)); opacity: 1; }
+}
+/* Through the die's 520px perspective, -425px back looks 55% the size, 20px forward 104%. */
+.die.tossing .lift { animation: toss-depth var(--dur, 900ms) cubic-bezier(.25, .7, .35, 1) var(--delay, 0ms) both; }
+.die.tossing .die-shadow { animation: toss-shadow var(--dur, 900ms) cubic-bezier(.25, .7, .35, 1) var(--delay, 0ms) both; }
+@keyframes toss-depth {
+  0%   { transform: translateZ(-425px); }
+  55%  { transform: translateZ(20px); }
+  75%  { transform: translateZ(0); }
+  100% { transform: translateZ(0); }
+}
+@keyframes toss-shadow {
+  0%   { transform: scale(.55); }
+  55%  { transform: scale(1.04); }
+  75%  { transform: scale(1); }
+  100% { transform: scale(1); }
 }
 
 /* ---------------------------------------------------------------- kept tray */

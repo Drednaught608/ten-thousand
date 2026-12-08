@@ -14,7 +14,7 @@
  */
 :root {
   color-scheme: dark;
-  --top-gap: 0px;            /* extra room above the top bar; set in the installed app (below) */
+  --top-gap: 0px;            /* extra room above the top bar; set in the installed iPhone/iPad app (below) */
   --size: 66px;
   --radius: 14px;
 
@@ -251,14 +251,15 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adj
    tab keeps "manipulation" above, so pinch zoom still works there. */
 html.standalone, html.standalone * { touch-action: pan-x pan-y; }
 /* iOS 26 draws its own shadow/fade where the status bar meets the page, using the page's
-   background colour (a WebKit bug, see README). In the installed app, make that colour the
-   header's, so the shadow matches the bar as closely as it can. (Scrolling keeps its normal
-   bounce: turning that off made it feel stiff and didn't help the fade.) */
-html.standalone { background-color: var(--bar); }
+   background colour (a WebKit bug, see README). In the installed iPhone or iPad app (html.ios-app,
+   set in index.html), make that colour the header's, so the shadow matches the bar as closely as
+   it can. (Scrolling keeps its normal bounce: turning that off made it feel stiff and didn't help
+   the fade.) The app installed on a computer or Android has no such fade, so none of this. */
+html.ios-app { background-color: var(--bar); }
 /* In the installed app, iOS also lays a fade just below the status bar, over the top of the
    page. Extra room above the bar keeps the logo and menu button clear of it. Safari's normal
    tab doesn't do this, so the gap is only added here. Raise it if the fade still reaches them. */
-html.standalone { --top-gap: 24px; }
+html.ios-app { --top-gap: 24px; }
 
 /* Tapping and holding dice or buttons shouldn't select text or pop up the iOS callout. */
 .table, .die, .btn, .kept, .turn-summary {
@@ -1110,22 +1111,32 @@ body::before {
 .table-banner.jackpot.show { animation: jackpot-glow .55s ease-in-out .35s 4 alternate; }
 @keyframes jackpot-glow { to { filter: brightness(1.35) drop-shadow(0 0 12px rgba(255, 220, 120, .9)); } }
 
-.table.busted .die { filter: grayscale(.45) brightness(.8); }
+.table.busted .die .face, .table.busted .die .core { filter: grayscale(.45) brightness(.8); }
 
-/* Three (or more) of a kind: the group glows for a moment and its score floats up. */
-.die.combo { animation: combo-glow 1s ease-out; }
-.die.combo.ones { animation: combo-glow-ones 1.25s ease-out; }
+/* Three (or more) of a kind: the group glows for a moment and its score floats up. The glow is
+   a soft gold light behind each die (not a filter on the die: see .face above). */
+.die::before {
+  content: "";
+  position: absolute;
+  inset: -4%;
+  border-radius: 24%;
+  box-shadow: 0 0 14px 6px rgba(255, 214, 120, .95);
+  opacity: 0;
+  pointer-events: none;
+}
+.die.combo::before { animation: combo-glow 1s ease-out; }
+.die.combo.ones::before { box-shadow: 0 0 20px 8px rgba(255, 196, 60, 1); animation: combo-glow-ones 1.25s ease-out; }
 @keyframes combo-glow {
-  0%   { filter: drop-shadow(0 0 0 rgba(255, 214, 120, 0)); }
-  30%  { filter: drop-shadow(0 0 10px rgba(255, 214, 120, .95)) brightness(1.08); }
-  100% { filter: drop-shadow(0 0 0 rgba(255, 214, 120, 0)); }
+  0%   { opacity: 0; }
+  30%  { opacity: 1; }
+  100% { opacity: 0; }
 }
 @keyframes combo-glow-ones {
-  0%   { filter: drop-shadow(0 0 0 rgba(255, 196, 60, 0)); }
-  20%  { filter: drop-shadow(0 0 16px rgba(255, 196, 60, 1)) brightness(1.15); }
-  45%  { filter: drop-shadow(0 0 6px rgba(255, 196, 60, .6)) brightness(1.04); }
-  65%  { filter: drop-shadow(0 0 16px rgba(255, 196, 60, 1)) brightness(1.15); }
-  100% { filter: drop-shadow(0 0 0 rgba(255, 196, 60, 0)); }
+  0%   { opacity: 0; }
+  20%  { opacity: 1; }
+  45%  { opacity: .4; }
+  65%  { opacity: 1; }
+  100% { opacity: 0; }
 }
 .score-pop {
   position: absolute;
@@ -1163,7 +1174,7 @@ body::before {
   cursor: pointer;
   perspective: 520px;
   transform: translate(var(--jx, 0px), var(--jy, 0px)) rotate(var(--rz, 0deg));
-  transition: transform .18s ease, filter .25s;
+  transition: transform .18s ease;
   -webkit-tap-highlight-color: transparent;
 }
 .die.locked { cursor: default; }
@@ -1173,7 +1184,7 @@ body::before {
 .die.selected:hover:not(.locked) {
   transform: translate(var(--jx, 0px), calc(var(--jy, 0px) - 12px)) rotate(var(--rz, 0deg)) scale(1.07);
 }
-.die.dead:not(.selected) { filter: brightness(.78) saturate(.6); }
+.die.dead:not(.selected) .face, .die.dead:not(.selected) .core { filter: brightness(.78) saturate(.6); }
 
 .die-shadow {
   position: absolute;
@@ -1205,8 +1216,12 @@ body::before {
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .06), inset -3px -4px 8px rgba(0, 0, 0, .10), inset 2px 2px 4px rgba(255, 255, 255, .8);
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  transition: background .2s, box-shadow .2s;
+  transition: background .2s, box-shadow .2s, filter .25s;
 }
+/* Dimming and greying are put on the faces, never on the die around the 3D cube: a filter on
+   the die (or a change of one) makes browsers flatten the cube into a picture for a moment,
+   and Chrome can draw that frame wrong (the back faces, or the cube flattened), a brief glitch
+   as the dice land. The faces are flat, so a filter on them is harmless. */
 /* The inner cube that fills the corners (see js/dice.js): just under the faces, less rounded. */
 .core {
   border-radius: 6%;
@@ -1254,7 +1269,7 @@ body::before {
   box-shadow: inset 0 0 0 3px var(--select-bad), inset -3px -4px 8px rgba(0, 0, 0, .1);
 }
 /* The corners show the inner cube: give it the border's color so the outline runs round them. */
-.core { transition: background .2s; }
+.core { transition: background .2s, filter .25s; }
 .die.selected .core { background: var(--select); }
 .table.invalid .die.selected .core { background: var(--select-bad); }
 

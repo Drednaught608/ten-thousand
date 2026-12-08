@@ -58,6 +58,9 @@
         (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
       if (!standalone) return;
       document.documentElement.classList.add('standalone');
+      // The installed iPhone or iPad app (navigator.standalone is Apple's) gets its own room for
+      // iOS's status-bar fade (css/style.css). Installed on a computer or Android, it doesn't.
+      if (window.navigator.standalone === true) document.documentElement.classList.add('ios-app');
       var vp = document.querySelector('meta[name="viewport"]');
       if (vp) vp.setAttribute('content', vp.getAttribute('content') + ', maximum-scale=1, user-scalable=no');
       // iOS can ignore user-scalable=no, so also cancel its pinch gestures directly.
@@ -66,7 +69,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="css/style.css?v=25">
+  <link rel="stylesheet" href="css/style.css?v=26">
 </head>
 <body>
   <!-- The Starlight theme's moving sky: an aurora down each side (CSS), and twinkling and shooting stars and the moon drawn by js/sky.js (hidden in other themes) -->
@@ -367,15 +370,15 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="js/scoring.js?v=25"></script>
-  <script src="js/storage.js?v=25"></script>
-  <script src="js/game.js?v=25"></script>
-  <script src="js/ai.js?v=25"></script>
-  <script src="js/dice.js?v=25"></script>
-  <script src="sounds/sounds.js?v=25"></script>
-  <script src="js/sound.js?v=25"></script>
-  <script src="js/app.js?v=25"></script>
-  <script src="js/dev.js?v=25"></script>
-  <script src="js/sky.js?v=25"></script>
+  <script src="js/scoring.js?v=26"></script>
+  <script src="js/storage.js?v=26"></script>
+  <script src="js/game.js?v=26"></script>
+  <script src="js/ai.js?v=26"></script>
+  <script src="js/dice.js?v=26"></script>
+  <script src="sounds/sounds.js?v=26"></script>
+  <script src="js/sound.js?v=26"></script>
+  <script src="js/app.js?v=26"></script>
+  <script src="js/dev.js?v=26"></script>
+  <script src="js/sky.js?v=26"></script>
 </body>
 </html>

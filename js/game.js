@@ -56,7 +56,6 @@
       endedAt: null,
       target: Number(opts.target) || 10000,
       entry: entry,
-      cpuSpeed: opts.cpuSpeed || 'normal',
       players: opts.players.map(function (p) {
         return {
           name: p.name, cpu: !!p.cpu, score: 0, onBoard: entry === 0,

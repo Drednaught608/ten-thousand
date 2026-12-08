@@ -485,6 +485,13 @@ describe('storage', () => {
   eq('and reads from it', St.getItem('tenthousand.sound.v1'), 'off');
   eq('resetDev does nothing outside dev mode', St.resetDev(), false);
   eq('localStorage untouched by resetDev', Object.keys(local.dump()).length, 2);
+
+  // Settings (computer speed) have their own key, apart from the last new-game setup.
+  eq('no settings yet', St.loadPrefs(), null);
+  St.savePrefs({ cpuSpeed: 'fast' });
+  eq('settings saved', [St.loadPrefs(), local.getItem('tenthousand.prefs.v1')], [{ cpuSpeed: 'fast' }, '{"cpuSpeed":"fast"}']);
+  local.setItem('tenthousand.prefs.v1', '[1,2]');
+  eq('damaged settings load as none', St.loadPrefs(), null);
 });
 
 describe('dev mode storage', () => {
@@ -497,7 +504,9 @@ describe('dev mode storage', () => {
   eq('does not load the real game', St.loadSession(), null);
   St.saveSession({ dev: 1 });
   St.addGame({ id: 'g1', players: [], winners: [] });
-  St.setItem('tenthousand.sound.v1', 'off');
+  St.setItem('tenthousand.sound.v1', '33');
+  St.savePrefs({ cpuSpeed: 'fast' });
+  eq('dev settings go to sessionStorage', [session.getItem('tenthousand.sound.v1'), St.loadPrefs()], ['33', { cpuSpeed: 'fast' }]);
   eq('dev saves go to sessionStorage', JSON.parse(session.getItem('tenthousand.session.v1')), { dev: 1 });
   eq('localStorage never touched', JSON.stringify(local.dump()), before);
 
@@ -524,15 +533,15 @@ describe('dev mode storage', () => {
  * after a tap (Safari, iPhones); otherwise it may start by itself (Chrome on a site you've
  * played before). Returns the Sound API, a list of sounds actually started, and tap().
  */
-function soundPage({ strict, muted }) {
-  const started = [], listeners = {};
+function soundPage({ strict, muted, stored }) {
+  const started = [], listeners = {}, gains = [];
   let gesture = false;
   class FakeCtx {
     constructor() { this.state = strict && !gesture ? 'suspended' : 'running'; this.destination = {}; }
     resume() { if (gesture) this.state = 'running'; return Promise.resolve(); }
     decodeAudioData(buf, ok) { ok({ fake: true }); }
     createBuffer() { return {}; }
-    createGain() { return { gain: { value: 1 }, connect() {} }; }
+    createGain() { const g = { gain: { value: 1 }, connect(to) { g.to = to; } }; gains.push(g); return g; }
     createBufferSource() {
       const ctx = this;
       return { connect() {}, stop() { this.stopped = true; }, start() { if (this.buffer && this.buffer.fake) started.push({ ctxState: ctx.state, src: this }); } };
@@ -541,6 +550,7 @@ function soundPage({ strict, muted }) {
   global.document = { addEventListener: (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); } };
   const local = fakeStorage();
   if (muted) local.setItem('tenthousand.sound.v1', 'off');
+  if (stored != null) local.setItem('tenthousand.sound.v1', stored);
   const win = { location: { search: '' }, localStorage: local, sessionStorage: fakeStorage(),
     AudioContext: FakeCtx, OfflineAudioContext: FakeCtx, atob: s => Buffer.from(s, 'base64').toString('binary') };
   win.TenK = { SoundData: { pass: 'AAAA', bust: 'AAAA', 'roll-6': 'AAAA' } };
@@ -551,7 +561,9 @@ function soundPage({ strict, muted }) {
     await Promise.resolve(); await Promise.resolve();
     gesture = false;
   };
-  return { Sound: T.Sound, started, tap };
+  // The master volume: the gain connected straight to the speakers.
+  const master = () => gains.find(g => g.to && !gains.includes(g.to));
+  return { Sound: T.Sound, started, tap, local, master };
 }
 
 (async () => {
@@ -582,6 +594,43 @@ function soundPage({ strict, muted }) {
   p.Sound.setMuted(false);
   p.Sound.play('pass');
   eq('unmuted: plays', [p.Sound.state(), p.started.length], ['running', 1]);
+
+  // Volume: saves from before the volume levels ('on'/'off') still load.
+  eq('old "on" is full volume', soundPage({ stored: 'on' }).Sound.volume(), 100);
+  eq('old "off" is muted', [soundPage({ stored: 'off' }).Sound.volume(), soundPage({ stored: 'off' }).Sound.isMuted()], [0, true]);
+  eq('a saved level loads', soundPage({ stored: '42' }).Sound.volume(), 42);
+  eq('a damaged save is full volume', [soundPage({ stored: 'loud' }).Sound.volume(), soundPage({ stored: '-5' }).Sound.volume(), soundPage({ stored: '999' }).Sound.volume()], [100, 100, 100]);
+
+  // The header button: high, medium, low, mute, high again.
+  p = soundPage({ strict: false });
+  const steps = [];
+  for (let i = 0; i < 5; i++) steps.push([p.Sound.stepVolume(), p.Sound.level()]);
+  eq('steps: high, medium, low, mute, high', steps, [[66, 2], [33, 1], [0, 0], [100, 3], [66, 2]]);
+  eq('the level is saved', p.local.getItem('tenthousand.sound.v1'), '66');
+
+  // A level set with the slider steps down to the next level below it.
+  p.Sound.setVolume(85); eq('85 is high', p.Sound.level(), 3);
+  p.Sound.stepVolume(); eq('85 steps to medium', p.Sound.volume(), 66);
+  p.Sound.setVolume(50); p.Sound.stepVolume(); eq('50 steps to low', p.Sound.volume(), 33);
+  p.Sound.setVolume(10); p.Sound.stepVolume(); eq('10 steps to mute', p.Sound.volume(), 0);
+  p.Sound.setVolume(250); eq('out of range is clamped', p.Sound.volume(), 100);
+
+  // Every sound goes through one master gain that follows the volume, playing sounds included.
+  p = soundPage({ strict: false });
+  eq('full volume: master at 1', p.master().gain.value, 1);
+  p.Sound.setVolume(50);
+  eq('half on the slider is quieter than half', p.master().gain.value, 0.25);
+  p.Sound.setVolume(0);
+  p.Sound.play('pass');
+  eq('volume 0 is silent', p.started.length, 0);
+  p.Sound.setVolume(33);
+  p.Sound.play('pass');
+  eq('back on, it plays', p.started.length, 1);
+
+  // Another tab changed the volume.
+  p.local.setItem('tenthousand.sound.v1', '77');
+  p.Sound.reload();
+  eq('reload picks up the other tab', [p.Sound.volume(), p.master().gain.value.toFixed(4)], [77, (0.77 * 0.77).toFixed(4)]);
 
   console.log((failed ? failed + ' failed, ' : '') + passed + ' passed');
   process.exitCode = failed ? 1 : 0;

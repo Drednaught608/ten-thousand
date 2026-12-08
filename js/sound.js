@@ -28,15 +28,36 @@
   var data = TenK.SoundData || {};
 
   var ctx = null;        // the AudioContext, made as the page opens (or on the first tap)
+  var master = null;     // the gain every sound goes through: the volume setting
   var buffers = {};      // name -> decoded AudioBuffer
   var failed = {};       // name -> true when it couldn't be decoded (use <audio> instead)
   var elements = {};     // name -> <audio> element for the fallback
 
-  var muted = false;
+  /*
+   * Volume: 0 to 100, where 0 is muted. The header button steps through four levels
+   * (STEPS: high, medium, low, mute, then back to high) and the Settings slider sets any
+   * value in between. It's saved under KEY as a number; older saves hold 'on' (full volume)
+   * or 'off' (muted), and those still load.
+   */
+  var STEPS = [100, 66, 33, 0];
+  var volume = 100;
   // Goes through storage.js, so ?dev mode stays out of localStorage. (Checked in case a cached
   // older storage.js without getItem is loaded alongside this file.)
   var Store = TenK.Storage || {};
-  if (Store.getItem) muted = Store.getItem(KEY) === 'off';
+  function parseVolume(v) {
+    if (v === 'off') return 0;
+    if (v == null || v === 'on' || !/^\d{1,3}$/.test(v)) return 100;
+    return Math.min(100, Number(v));
+  }
+  if (Store.getItem) volume = parseVolume(Store.getItem(KEY));
+  function muted() { return volume === 0; }
+
+  /** 0 = muted, 1 = low, 2 = medium, 3 = high: which icon the button shows. */
+  function levelOf(v) { return v === 0 ? 0 : v <= 40 ? 1 : v <= 75 ? 2 : 3; }
+
+  // Loudness is heard roughly on a log scale, so the slider's middle is made quieter than half
+  // power: 66% plays at about 0.44, 33% at about 0.11.
+  function masterGain() { return Math.pow(volume / 100, 2); }
 
   function volumeOf(name) { return VOLUME[name] != null ? VOLUME[name] : DEFAULT_VOLUME; }
 
@@ -57,6 +78,17 @@
         if (p && typeof p.catch === 'function') p.catch(bad);
       } catch (e) { bad(); }
     });
+  }
+
+  /** Make the AudioContext and the master volume that every sound passes through. */
+  function makeContext() {
+    ctx = new Ctx();
+    try {
+      master = ctx.createGain();
+      master.gain.value = masterGain();
+      master.connect(ctx.destination);
+    } catch (e) { master = null; }
+    decodeAll(ctx);
   }
 
   // Decode up front without an AudioContext, so the very first roll already has its sound ready.
@@ -80,8 +112,8 @@
   function unlock() {
     if (!Ctx) return;
     if (!ctx) {
-      try { ctx = new Ctx(); } catch (e) { Ctx = null; return; }
-      decodeAll(ctx);    // also decode with the live context, in case the offline copies aren't usable
+      // Also decodes with the live context, in case the offline copies aren't usable.
+      try { makeContext(); } catch (e) { Ctx = null; return; }
     }
     if (ctx.state === 'running') return;
     try {
@@ -112,9 +144,8 @@
    * Nothing is queued in the meantime, so no pile of old sounds plays at that first tap.
    */
   function startEarly() {
-    if (!Ctx || ctx || muted) return;
-    try { ctx = new Ctx(); } catch (e) { return; }
-    decodeAll(ctx);
+    if (!Ctx || ctx || muted()) return;
+    try { makeContext(); } catch (e) { ctx = null; }
   }
 
   ['touchend', 'pointerdown', 'mousedown', 'keydown', 'click'].forEach(function (type) {
@@ -129,7 +160,7 @@
         elements[name].preload = 'auto';
       }
       var a = elements[name].cloneNode();
-      a.volume = volumeOf(name);
+      a.volume = Math.min(1, volumeOf(name) * masterGain());
       var p = a.play();
       // Browsers refuse audio until the page has had a click or key press; that's fine to ignore.
       if (p && typeof p.catch === 'function') p.catch(function () {});
@@ -138,7 +169,7 @@
 
   /** Play a sound. Overlapping plays are fine. */
   function play(name) {
-    if (muted || NAMES.indexOf(name) < 0) return;
+    if (muted() || NAMES.indexOf(name) < 0) return;
     var webAudio = Ctx && data[name] && !failed[name];
     if (!webAudio) { playElement(name); return; }
     // Before the first gesture, or while suspended with nothing waking it, skip the sound
@@ -153,22 +184,48 @@
       src.buffer = buffers[name];
       gain.gain.value = volumeOf(name);
       src.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(master || ctx.destination);
       src.start(0);
       if (wakingUp) queued.push(src);
     } catch (e) { /* ignore */ }
   }
 
-  function setMuted(m) {
-    muted = !!m;
-    if (Store.setItem) Store.setItem(KEY, muted ? 'off' : 'on');
-    if (!muted) unlock();   // turning sound on is a tap, so it can wake the context right away
+  /** Set the volume (0 to 100, 0 is muted) and save it. Sounds already playing change too. */
+  function setVolume(v) {
+    v = Math.round(Number(v));
+    volume = isFinite(v) ? Math.max(0, Math.min(100, v)) : 100;
+    if (Store.setItem) Store.setItem(KEY, String(volume));
+    if (master) { try { master.gain.value = masterGain(); } catch (e) { /* ignore */ } }
+    if (!muted()) unlock();   // changing the volume is a tap or key press, so it can wake the context
+  }
+
+  /** The header button: high, medium, low, mute, then high again. A level set with the slider
+   *  moves on to the next step below it. */
+  function stepVolume() {
+    var level = levelOf(volume);
+    setVolume(level === 0 ? STEPS[0] : STEPS[4 - level]);
+    return volume;
+  }
+
+  /** Another tab changed the volume: pick it up without saving it again. */
+  function reload() {
+    if (!Store.getItem) return;
+    volume = parseVolume(Store.getItem(KEY));
+    if (master) { try { master.gain.value = masterGain(); } catch (e) { /* ignore */ } }
   }
 
   TenK.Sound = {
     play: play,
-    setMuted: setMuted,
-    isMuted: function () { return muted; },
+    volume: function () { return volume; },
+    setVolume: setVolume,
+    stepVolume: stepVolume,
+    /** 0 = muted, 1 = low, 2 = medium, 3 = high (the bands the header icon shows). */
+    level: function () { return levelOf(volume); },
+    reload: reload,
+    /** The storage key the volume is saved under (other tabs watch it). */
+    key: KEY,
+    setMuted: function (m) { setVolume(m ? 0 : STEPS[0]); },
+    isMuted: muted,
     /** 'webaudio' or 'audio-element': which way sounds are played (for testing). */
     mode: function () { return Ctx && Object.keys(data).length ? 'webaudio' : 'audio-element'; },
     /** 'running', 'suspended' (waiting for a tap), or 'none' (not made yet) (for testing). */

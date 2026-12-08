@@ -50,41 +50,44 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="css/style.css?v=19">
+  <link rel="stylesheet" href="css/style.css?v=22">
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
       <span class="brand-die" aria-hidden="true"></span>
       <h1>Ten Thousand</h1>    </div>
-    <button type="button" class="btn small ghost icon-btn menu-toggle" id="btn-menu" aria-label="Open menu" aria-expanded="false" aria-controls="topnav">
-      <svg class="icon-menu" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-        <path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-      </svg>
-      <svg class="icon-close" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-        <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-      </svg>
-    </button>
-    <nav class="topnav" id="topnav">
-      <button type="button" class="btn small ghost icon-btn sound-toggle" id="btn-sound" aria-label="Mute sound" title="Mute sound">
-        <svg class="icon-on" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <!-- Two controls: the volume, and one menu for everything else (a dropdown at every size). -->
+    <div class="top-actions">
+      <button type="button" class="btn small ghost icon-btn volume-btn" id="btn-sound" data-level="3" aria-label="Volume: high. Click to lower." title="Volume: high">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/>
-          <path d="M16 8.5a4.5 4.5 0 0 1 0 7M18.5 6a8 8 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <path class="wave1" d="M16 9.5a3.5 3.5 0 0 1 0 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <path class="wave2" d="M18.5 7a7 7 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <path class="cross" d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
         </svg>
-        <svg class="icon-off" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/>
-          <path d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-        </svg>
-        <span class="menu-label" id="sound-label" aria-hidden="true">Mute sound</span>
       </button>
-      <button type="button" class="btn small" id="btn-new">New game</button>
-      <!-- Phones only: these live in the side panels on wider screens. -->
-      <button type="button" class="btn small ghost menu-only" id="btn-scoring">Scoring</button>
-      <button type="button" class="btn small ghost menu-only" id="btn-log">Game log</button>
-      <button type="button" class="btn small ghost" id="btn-records">Records</button>
-      <button type="button" class="btn small ghost" id="btn-rules">Rules</button>
-      <button type="button" class="btn small ghost dev-btn" id="btn-dev" hidden>Dev</button>
-    </nav>
+      <button type="button" class="btn small ghost icon-btn menu-toggle" id="btn-menu" aria-label="Open menu" aria-haspopup="true" aria-expanded="false" aria-controls="topnav">
+        <svg class="icon-menu" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <svg class="icon-close" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </button>
+      <nav class="topnav" id="topnav" aria-label="Menu">
+        <button type="button" class="btn small ghost" id="btn-new"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>New game</button>
+        <hr class="menu-sep">
+        <!-- Phones only: these live in the side panels on wider screens. -->
+        <button type="button" class="btn small ghost menu-only" id="btn-log"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Game log</button>
+        <button type="button" class="btn small ghost menu-only" id="btn-scoring"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h16v14H4zM4 10h16M10 10v9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Scoring</button>
+        <button type="button" class="btn small ghost" id="btn-records"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Records</button>
+        <button type="button" class="btn small ghost" id="btn-rules"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>How to play</button>
+        <hr class="menu-sep">
+        <button type="button" class="btn small ghost" id="btn-settings"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Settings</button>
+        <button type="button" class="btn small ghost dev-btn" id="btn-dev" hidden><svg class="mi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Dev</button>
+      </nav>
+    </div>
   </header>
 
   <main class="layout">
@@ -124,7 +127,7 @@
         <div id="table" class="table"></div>
         <div id="table-empty" class="table-empty"></div>
         <div id="table-banner" class="table-banner" aria-hidden="true"></div>
-        <button type="button" id="dev-pill" class="dev-pill" title="Open the dev menu" hidden></button>
+        <div id="dev-pill" class="dev-pill" hidden></div>
       </div>
 
       <div class="kept">
@@ -138,6 +141,17 @@
       </div>
       <p id="hint" class="hint" aria-live="polite"></p>
       <p class="keys muted small-text">Keys: <kbd>1</kbd>–<kbd>6</kbd> select dice · <kbd>R</kbd> roll · <kbd>B</kbd> bank · with nothing selected, Roll and Bank keep every scoring die</p>
+
+      <!-- Dev tools: only shown with ?dev (see js/dev.js) -->
+      <div id="dev-tools" class="dev-tools" hidden>
+        <div id="dev-rigs" class="dev-rigs" role="group" aria-label="Dev rolls: roll these faces now"></div>
+        <div class="dev-pick">
+          <span class="dev-pick-label">Next roll</span>
+          <div id="dev-faces" class="dev-faces" role="group" aria-label="Faces for the next roll"></div>
+          <label class="dev-every" title="Keep using these faces for every roll, the computer’s too"><input type="checkbox" id="dev-every"> Every roll</label>
+          <button type="button" class="btn small ghost" id="dev-clear">Clear</button>
+        </div>
+      </div>
     </section>
 
     <aside class="panel log-panel" aria-labelledby="log-h">
@@ -175,15 +189,6 @@
         </label>
       </div>
       <div id="ng-players" class="ng-players"></div>
-      <div class="field-row">
-        <label>Computer speed
-          <select id="ng-speed">
-            <option value="relaxed">Relaxed</option>
-            <option value="normal">Normal</option>
-            <option value="fast">Fast</option>
-          </select>
-        </label>
-      </div>
       <p id="ng-warn" class="warn" hidden>Starting a new game ends the one in progress (it won't count in your records).</p>
       <div class="dialog-actions">
         <button type="submit" class="btn ghost" value="cancel" formnovalidate id="ng-cancel">Cancel</button>
@@ -279,19 +284,49 @@
     </form>
   </dialog>
 
+  <!-- Settings -->
+  <dialog id="dlg-settings" class="dialog">
+    <form method="dialog">
+      <h2>Settings</h2>
+      <div class="setting">
+        <label class="setting-label" for="set-volume">Volume</label>
+        <div class="volume-row">
+          <button type="button" class="btn small ghost icon-btn volume-btn" id="set-mute" data-level="3" aria-label="Mute">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/>
+              <path class="wave1" d="M16 9.5a3.5 3.5 0 0 1 0 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              <path class="wave2" d="M18.5 7a7 7 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              <path class="cross" d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </button>
+          <input type="range" id="set-volume" min="0" max="100" step="1" value="100">
+          <output id="set-volume-out" for="set-volume">100%</output>
+        </div>
+      </div>
+      <div class="setting">
+        <span class="setting-label" id="set-speed-label">Computer speed</span>
+        <div class="segmented" role="radiogroup" aria-labelledby="set-speed-label">
+          <label><input type="radio" name="cpu-speed" value="relaxed"><span>Relaxed</span></label>
+          <label><input type="radio" name="cpu-speed" value="normal"><span>Normal</span></label>
+          <label><input type="radio" name="cpu-speed" value="fast"><span>Fast</span></label>
+        </div>
+        <p class="muted small-text">How long the computer pauses between moves, in every game. It changes straight away.</p>
+      </div>
+      <div class="dialog-actions">
+        <button type="submit" class="btn primary" value="close">Done</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- Dev menu: only shown when the page is opened with ?dev (see js/dev.js) -->
   <dialog id="dlg-dev" class="dialog">
     <form method="dialog">
       <h2>Dev menu</h2>
-      <p class="muted small-text">Choose the faces for the next roll. Click a die to change it (? is random), or pick a preset. <span id="dev-count"></span> Dev mode never touches your real saved game, records or settings. Its own game and choices are kept in this tab, so they survive a reload but not closing the tab.</p>
-      <div id="dev-presets" class="dev-buttons"></div>
-      <div id="dev-faces" class="dev-faces"></div>
-      <label class="dev-every"><input type="checkbox" id="dev-every"> Use these faces for every roll</label>
+      <p class="muted small-text">The dev buttons under the game roll a preset straight away, or set the faces of the next roll die by die (? is random). Dev mode never touches your real saved game, records or settings. Its own game and choices are kept in this tab, so they survive a reload but not closing the tab.</p>
       <h3>Sounds</h3>
       <div id="dev-sounds" class="dev-buttons"></div>
       <div class="dialog-actions">
         <button type="button" class="btn danger ghost" id="dev-reset" title="Wipe this tab’s dev game, records, settings and chosen faces, then reload">Reset dev session</button>
-        <button type="button" class="btn ghost" id="dev-clear">Clear dice</button>
         <button type="submit" class="btn primary" value="close">Done</button>
       </div>
     </form>
@@ -299,14 +334,14 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="js/scoring.js?v=19"></script>
-  <script src="js/storage.js?v=19"></script>
-  <script src="js/game.js?v=19"></script>
-  <script src="js/ai.js?v=19"></script>
-  <script src="js/dice.js?v=19"></script>
-  <script src="sounds/sounds.js?v=19"></script>
-  <script src="js/sound.js?v=19"></script>
-  <script src="js/app.js?v=19"></script>
-  <script src="js/dev.js?v=19"></script>
+  <script src="js/scoring.js?v=22"></script>
+  <script src="js/storage.js?v=22"></script>
+  <script src="js/game.js?v=22"></script>
+  <script src="js/ai.js?v=22"></script>
+  <script src="js/dice.js?v=22"></script>
+  <script src="sounds/sounds.js?v=22"></script>
+  <script src="js/sound.js?v=22"></script>
+  <script src="js/app.js?v=22"></script>
+  <script src="js/dev.js?v=22"></script>
 </body>
 </html>

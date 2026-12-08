@@ -4,7 +4,7 @@
  * GitHub Pages origin (username.github.io is shared by every repo).
  *
  * Dev mode (?dev in the address, see js/dev.js) is for testing only, so it never
- * touches localStorage. Saves, records, settings and the mute setting go to
+ * touches localStorage. Saves, records, settings and the volume go to
  * sessionStorage instead: they survive a reload (handy while changing code), but
  * belong to that one tab and are gone when it closes. If sessionStorage is
  * blocked, dev mode keeps them in memory until the page reloads.
@@ -15,7 +15,8 @@
   var KEYS = {
     session: 'tenthousand.session.v1',
     records: 'tenthousand.records.v1',
-    settings: 'tenthousand.settings.v1'
+    settings: 'tenthousand.settings.v1',   // the last new-game setup: players, target, opening minimum
+    prefs: 'tenthousand.prefs.v1'          // the Settings popup: computer speed
   };
   var MAX_GAMES = 500;
 
@@ -41,7 +42,7 @@
   function store() { return DEV ? devStore : window.localStorage; }
 
   /**
-   * Dev mode only: wipe this tab's dev game, records, settings, mute setting and chosen
+   * Dev mode only: wipe this tab's dev game, records, settings, volume and chosen
    * faces (every tenthousand.* key in sessionStorage), then stop saving until the page
    * reloads. Never touches localStorage. Returns false outside dev mode.
    */
@@ -122,7 +123,7 @@
     /** The key the game in progress is saved under (other tabs watch it for changes). */
     sessionKey: KEYS.session,
     available: available,
-    /** Plain string values (used for the mute setting). */
+    /** Plain string values (used for the volume and the dev menu's chosen faces). */
     getItem: function (k) { try { return store().getItem(k); } catch (e) { return null; } },
     setItem: function (k, v) {
       if (frozen) return true;
@@ -136,6 +137,10 @@
     addGame: addGame,
     clearRecords: function () { remove(KEYS.records); },
     loadSettings: function () { return read(KEYS.settings); },
-    saveSettings: function (s) { return write(KEYS.settings, s); }
+    saveSettings: function (s) { return write(KEYS.settings, s); },
+    /** Preferences from the Settings popup ({ cpuSpeed }), or null. */
+    loadPrefs: function () { var p = read(KEYS.prefs); return p && typeof p === 'object' && !Array.isArray(p) ? p : null; },
+    savePrefs: function (p) { return write(KEYS.prefs, p); },
+    prefsKey: KEYS.prefs
   };
 })(window.TenK = window.TenK || {});

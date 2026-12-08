@@ -8,6 +8,7 @@
 
   var S = TenK.Scoring, G = TenK.Game, Store = TenK.Storage, Dice = TenK.Dice, AI = TenK.AI, Sound = TenK.Sound;
   var CPU_DELAY = { relaxed: 1400, normal: 900, fast: 420 };
+  var cpuSpeed = 'normal';   // a setting for every game (Settings), not part of a game
   var fmt = G.fmt;
 
   var state = null;
@@ -164,6 +165,7 @@
     renderTurnInfo();
     renderKept();
     renderControls();
+    if (TenK.Dev && TenK.Dev.renderRigs) TenK.Dev.renderRigs();   // the dev roll buttons (?dev)
     renderLog();
     renderBanner();
     updateFit();
@@ -456,11 +458,16 @@
 
   // ---------------------------------------------------------------- actions
 
-  function doRoll() {
-    // The dev menu (open the page with ?dev) can choose the faces of the next roll.
+  /**
+   * Roll the dice (keeping the selected or scoring ones first). In dev mode (?dev) the faces can
+   * be chosen: `forced` from a dev roll button under the controls, or else whatever the dev menu
+   * has set for the next roll.
+   */
+  function doRoll(forced) {
     if (!G.canRoll(state)) return;
     logShownUpTo = state.log.length;
-    var faces = TenK.Dev ? TenK.Dev.takeRoll(G.nextRollCount(state)) : null;
+    var n = G.nextRollCount(state);
+    var faces = forced ? forced.slice(0, n) : TenK.Dev ? TenK.Dev.takeRoll(n) : null;
     var res = G.roll(state, faces ? riggedRng(faces) : rng);
     if (!res) return;
     if (faces) state.rigged = true;   // a dev game: kept out of the records
@@ -619,6 +626,15 @@
     else doRoll();
   }
 
+  /** Dev mode: roll these faces right now, as if Roll had been pressed. */
+  function canRig() {
+    return !!state && !state.over && canInteract() && state.turn.phase !== 'bust' && G.canRoll(state);
+  }
+  function onRigRoll(faces) {
+    if (syncFromSave()) return;
+    if (canRig()) doRoll(faces);
+  }
+
   function onBank() {
     if (syncFromSave()) return;
     if (!canInteract()) return;
@@ -646,7 +662,7 @@
     clearTimeout(cpuTimer);
     cpuTimer = null;
     if (!state || state.over || animating || holding || !G.current(state).cpu) return;
-    var d = delay != null ? delay : (CPU_DELAY[state.cpuSpeed] || CPU_DELAY.normal);
+    var d = delay != null ? delay : (CPU_DELAY[cpuSpeed] || CPU_DELAY.normal);
     cpuTimer = setTimeout(cpuStep, d);
   }
 
@@ -725,7 +741,7 @@
   function defaultSetup() {
     return {
       players: [{ name: '', cpu: false }, { name: pickCpuName({}), cpu: true }],
-      target: 10000, entry: 750, cpuSpeed: 'normal'
+      target: 10000, entry: 750
     };
   }
 
@@ -733,7 +749,7 @@
     if (state) {
       return {
         players: state.players.map(function (p) { return { name: p.name, cpu: p.cpu }; }),
-        target: state.target, entry: state.entry, cpuSpeed: state.cpuSpeed
+        target: state.target, entry: state.entry
       };
     }
     var saved = Store.loadSettings();
@@ -844,7 +860,6 @@
     $('ng-count').value = String(setup.players.length);
     selectValue($('ng-target'), setup.target);
     selectValue($('ng-entry'), setup.entry);
-    selectValue($('ng-speed'), setup.cpuSpeed || 'normal');
     buildPlayerRows(setup.players, setup.players.length);
     $('ng-warn').hidden = !(state && !state.over && state.log.length > 2);
     closeDialogs();
@@ -867,8 +882,7 @@
     return {
       players: players,
       target: Number($('ng-target').value),
-      entry: Number($('ng-entry').value),
-      cpuSpeed: $('ng-speed').value
+      entry: Number($('ng-entry').value)
     };
   }
 
@@ -1055,16 +1069,84 @@
 
   // ---------------------------------------------------------------- setup
 
-  function renderSoundButton() {
-    var b = $('btn-sound'), muted = Sound.isMuted();
-    var label = muted ? 'Unmute sound' : 'Mute sound';
-    b.setAttribute('aria-label', label);
-    b.title = label;
-    b.classList.toggle('off', muted);
-    $('sound-label').textContent = label;
+  // ---------------------------------------------------------------- volume and settings
+
+  var VOLUME_NAMES = ['muted', 'low', 'medium', 'high'];
+  var lastVolume = 100;   // the level before muting, which the Settings mute button goes back to
+
+  /** The header speaker, and the volume in Settings, show the current level. */
+  function renderVolume() {
+    var v = Sound.volume(), level = Sound.level(), name = VOLUME_NAMES[level];
+    if (v > 0) lastVolume = v;
+    var b = $('btn-sound');
+    b.setAttribute('data-level', String(level));
+    var next = level === 0 ? 'turn the sound on' : level === 1 ? 'mute' : 'lower it';
+    b.setAttribute('aria-label', 'Volume: ' + name + '. Click to ' + next + '.');
+    b.title = 'Volume: ' + name + (level ? ' (' + v + '%)' : '');
+    var m = $('set-mute');
+    m.setAttribute('data-level', String(level));
+    m.setAttribute('aria-label', level ? 'Mute' : 'Turn the sound on');
+    m.title = level ? 'Mute' : 'Turn the sound on';
+    if (Number($('set-volume').value) !== v) $('set-volume').value = String(v);
+    $('set-volume-out').textContent = level ? v + '%' : 'Off';
   }
 
-  // The phone-size menu that holds the header buttons.
+  /** Computer speed: a setting for every game. Games saved before it was a setting kept their
+   *  own speed (and the last new-game setup had one), so the first load takes it from there. */
+  function loadCpuSpeed() {
+    var prefs = Store.loadPrefs();
+    var v = prefs && prefs.cpuSpeed;
+    if (!CPU_DELAY[v]) {
+      var setup = Store.loadSettings(), saved = Store.loadSession();
+      v = (setup && setup.cpuSpeed) || (saved && saved.cpuSpeed);
+      // Kept as the setting from now on (new games no longer store a speed of their own).
+      if (CPU_DELAY[v]) Store.savePrefs({ cpuSpeed: v });
+    }
+    cpuSpeed = CPU_DELAY[v] ? v : 'normal';
+  }
+
+  function setCpuSpeed(v) {
+    if (!CPU_DELAY[v]) return;
+    cpuSpeed = v;
+    var prefs = Store.loadPrefs() || {};
+    prefs.cpuSpeed = v;
+    Store.savePrefs(prefs);
+    if (cpuTimer) scheduleCpu();   // a computer waiting to move uses the new speed straight away
+  }
+
+  function renderSettings() {
+    renderVolume();
+    Array.prototype.forEach.call(document.querySelectorAll('input[name=cpu-speed]'), function (r) {
+      r.checked = r.value === cpuSpeed;
+    });
+  }
+
+  function openSettings() {
+    renderSettings();
+    closeDialogs();
+    showDialog($('dlg-settings'));
+  }
+
+  function bindSettings() {
+    $('btn-sound').addEventListener('click', function () { Sound.stepVolume(); renderVolume(); });
+    $('btn-settings').addEventListener('click', openSettings);
+    $('set-volume').addEventListener('input', function () {
+      Sound.setVolume(Number($('set-volume').value));
+      renderVolume();
+    });
+    // Letting go of the slider plays a sound at the new level.
+    $('set-volume').addEventListener('change', function () { Sound.play('roll-2'); });
+    $('set-mute').addEventListener('click', function () {
+      Sound.setVolume(Sound.volume() ? 0 : lastVolume);
+      renderVolume();
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('input[name=cpu-speed]'), function (r) {
+      r.addEventListener('change', function () { if (r.checked) setCpuSpeed(r.value); });
+    });
+    renderVolume();
+  }
+
+  // The menu that drops down from the header button, at every screen size.
   function menuOpen() { return document.querySelector('.topbar').classList.contains('menu-open'); }
   function setMenu(open) {
     var btn = $('btn-menu');
@@ -1075,25 +1157,17 @@
 
   function bindMenu() {
     $('btn-menu').addEventListener('click', function () { setMenu(!menuOpen()); });
-    // Picking an item closes the menu, except the sound toggle, so you can see it flip.
+    // Picking an item closes the menu.
     $('topnav').addEventListener('click', function (e) {
-      var b = e.target.closest('button');
-      if (b && b.id !== 'btn-sound') setMenu(false);
+      if (e.target.closest('button')) setMenu(false);
     });
     // A tap anywhere else closes it.
     document.addEventListener('click', function (e) {
-      if (menuOpen() && !e.target.closest('.topbar')) setMenu(false);
+      if (menuOpen() && !e.target.closest('.top-actions')) setMenu(false);
     });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && menuOpen()) { setMenu(false); $('btn-menu').focus(); }
     });
-    // Growing past phone width shows the buttons in the bar again.
-    if (window.matchMedia) {
-      var mq = window.matchMedia('(max-width: 760px)');
-      var onChange = function () { if (!mq.matches) setMenu(false); };
-      if (mq.addEventListener) mq.addEventListener('change', onChange);
-      else if (mq.addListener) mq.addListener(onChange);
-    }
   }
 
   /** A copy of some markup, without ids (so they stay unique). */
@@ -1128,11 +1202,7 @@
     $('btn-roll').addEventListener('click', onRoll);
     $('btn-bank').addEventListener('click', onBank);
     $('btn-new').addEventListener('click', openNewGame);
-    $('btn-sound').addEventListener('click', function () {
-      Sound.setMuted(!Sound.isMuted());
-      renderSoundButton();
-    });
-    renderSoundButton();
+    bindSettings();
     bindMenu();
     $('btn-records').addEventListener('click', openRecords);
     $('btn-rules').addEventListener('click', function () {
@@ -1203,6 +1273,7 @@
 
   function init() {
     registerServiceWorker();
+    loadCpuSpeed();
     bind();
     // Re-check whether the game fits whenever the screen or the page's size changes.
     window.addEventListener('resize', updateFit);
@@ -1213,6 +1284,9 @@
     // Another tab changed the game: pick it up now, rather than at this tab's next move.
     window.addEventListener('storage', function (e) {
       if (e.key === null || e.key === Store.sessionKey) syncFromSave();
+      // Settings changed in another tab apply here too.
+      if (e.key === null || e.key === Sound.key) { Sound.reload(); renderVolume(); }
+      if (e.key === null || e.key === Store.prefsKey) { loadCpuSpeed(); if ($('dlg-settings').open) renderSettings(); if (cpuTimer) scheduleCpu(); }
     });
     // Back on the page (switched tabs or apps, or restored from the back/forward cache):
     // catch up with any change made meanwhile, then let a waiting computer carry on.
@@ -1255,6 +1329,8 @@
   TenK.App = {
     state: function () { return state; },
     nextRollCount: function () { return state && !state.over ? G.nextRollCount(state) : 6; },
+    canRig: canRig,
+    rigRoll: onRigRoll,
     closeDialogs: closeDialogs,
     showDialog: showDialog
   };

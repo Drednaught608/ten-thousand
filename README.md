@@ -13,11 +13,12 @@ Everything is plain HTML, CSS and JavaScript. There is no build step, no npm and
 - Dice that only score as part of a group select together. Clicking one of three 3s selects all three, clicking any die of a straight selects the whole straight, and clicking one of them again deselects the group. Dice that score on their own (1s and 5s) are picked one at a time, so one of three 5s can be kept by itself.
 - **Bank** adds your turn total to your score.
 - Keyboard: `1`–`6` toggle dice, `R` roll, `B` bank.
-- The speaker icon in the header mutes and unmutes the sound effects. The setting is remembered.
-- On phones, the game fits on one screen without scrolling, and when it fits, page scrolling and the bounce are switched off so a swipe never drags the screen (a screen too short for the game still scrolls). The scoreboard shrinks to a row of small squares along the bottom, and the dice table takes whatever room is left. The header buttons, plus **Scoring** and **Game log** (which are side panels on wider screens), are in the menu behind the ☰ icon at the top right.
+- The header has just two buttons, at every screen size. The speaker steps through the volume: high, medium, low, muted, then high again (the icon shows two waves, one, none, or a cross). The ☰ menu holds **New game**, **Records**, **How to play** and **Settings**, plus **Game log** and **Scoring** on phones, where those aren't side panels.
+- **Settings** has a volume slider for any level in between (letting go plays a sound at the new level, and the speaker beside it mutes and unmutes) and the computer's speed: Relaxed, Normal or Fast. Both are remembered and apply to every game straight away, even partway through a computer's turn.
+- On phones, the game fits on one screen without scrolling, and when it fits, page scrolling and the bounce are switched off so a swipe never drags the screen (a screen too short for the game still scrolls). The scoreboard shrinks to a row of small squares along the bottom, and the dice table takes whatever room is left. **Scoring** and **Game log** (side panels on wider screens) are in the ☰ menu.
 - The rules open with the scoring table folded away under **Scoring**, one tap to expand.
 
-Each game has 1–6 players, and any of them can be a computer. Name boxes start empty, with the name each player will get shown as a grey hint. People without a typed name get a number by their place among all the people (named or not, computers skipped): just "Player" if there's only one person, otherwise "Player 1", "Player 2" and so on ("Dev" in dev mode). So with "Michael" in the first box, an empty second person box is "Player 2". Computer players get a random name from a pool, never one another player already has. Leave a box empty to use its hint, or type a name, which is remembered for the next game. Ticking Computer swaps an empty box's hint between the two kinds; a typed name is left alone. You can also choose the target (2,500 / 5,000 / 10,000), the opening minimum, and how fast the computer plays.
+Each game has 1–6 players, and any of them can be a computer. Name boxes start empty, with the name each player will get shown as a grey hint. People without a typed name get a number by their place among all the people (named or not, computers skipped): just "Player" if there's only one person, otherwise "Player 1", "Player 2" and so on ("Dev" in dev mode). So with "Michael" in the first box, an empty second person box is "Player 2". Computer players get a random name from a pool, never one another player already has. Leave a box empty to use its hint, or type a name, which is remembered for the next game. Ticking Computer swaps an empty box's hint between the two kinds; a typed name is left alone. You can also choose the target (2,500 / 5,000 / 10,000) and the opening minimum. How fast the computer plays is in Settings, for every game.
 
 ## Scoring
 
@@ -45,8 +46,11 @@ The game is saved to `localStorage` after every action, silently (you're only to
 
 - `tenthousand.session.v1`: the game in progress, including dice on the table and your current selection. Reload or close the tab and you pick up exactly where you left off.
 - `tenthousand.records.v1`: finished games, used for the Records screen (biggest single turn, fewest turns to the target in solo games, player standings, recent games).
-- `tenthousand.settings.v1`: the last game setup.
-- `tenthousand.sound.v1`: whether sound is on.
+- `tenthousand.settings.v1`: the last game setup (players, target, opening minimum).
+- `tenthousand.prefs.v1`: Settings, currently the computer's speed. Before it was a setting, each game had its own speed; the first load takes the last one used.
+- `tenthousand.sound.v1`: the volume, 0 to 100 (0 is muted). Older saves of `on` and `off` load as full volume and muted.
+
+Another tab of the game picks up a changed volume or speed straight away.
 
 Keys are prefixed so they don't collide with other projects on the same `username.github.io` origin. The [dev menu](#dev-menu) mode (`?dev`) never touches any of them; it uses `sessionStorage` instead.
 
@@ -80,15 +84,19 @@ The game tries to have sound from the moment the page opens, so a game reloaded 
 
 ## Dev menu
 
-Open the page with `?dev` on the end of the address (`index.html?dev`, or `https://you.github.io/ten-thousand/?dev`) to add a **Dev** button to the header. It opens a menu where you can:
+Open the page with `?dev` on the end of the address (`index.html?dev`, or `https://you.github.io/ten-thousand/?dev`) to get dev tools under the game, below the keys line.
 
-- pick the faces of the next roll, die by die or from presets (Ten Thousand with six 4s or six 1s, a straight, three 1s, three, four or five of a kind, all pointers, a bust), and tick a box to use them for every roll;
+- **Dev roll buttons**, one for each preset: Ten Thousand with six 4s or six 1s, a straight, three 1s, three, four or five of a kind, all pointers, and a bust. Each button shows its dice. Clicking one rolls those faces straight away, just as Roll would, keeping the selected (or scoring) dice first. They only work when Roll does, on a person's turn.
+- **Next roll**: six dice to set the faces of the next roll one by one (click a die to step through ? for random, then 1 to 6). The next Roll uses them, the computer's too, and then they reset, unless **Every roll** is ticked. **Clear** sets them all back to random. A pill on the table shows what the next roll is set to.
+
+When a roll uses fewer than six dice, only the first faces count, and the rest are dimmed. On a phone the roll buttons are one row that scrolls sideways.
+
+**Dev** in the ☰ menu opens a dev menu where you can:
+
 - play any of the sound effects;
-- **Reset dev session**: wipe this tab's dev game, records, settings, mute setting and chosen faces, then reload as if the tab were new (**Clear dice** only resets the chosen faces).
+- **Reset dev session**: wipe this tab's dev game, records, settings, volume and chosen faces, then reload as if the tab were new.
 
-When the next roll uses fewer than six dice, only the first ones count. A pill on the table shows what the next roll is set to, and clicking it reopens the menu. Computer players roll the chosen faces too.
-
-Dev mode is only for testing, so it never reads or writes localStorage. It keeps its own game, records, settings, mute setting and chosen faces in the tab's `sessionStorage` instead. They survive a reload, so you can change code and refresh without losing your test setup, and they're gone when you close the tab. Each tab gets its own dev game, and your real game is still there when you drop `?dev`. People default to "Dev" (or "Dev 1", "Dev 2"…) instead of "Player". Without `?dev`, none of this shows.
+Dev mode is only for testing, so it never reads or writes localStorage. It keeps its own game, records, settings, volume and chosen faces in the tab's `sessionStorage` instead. They survive a reload, so you can change code and refresh without losing your test setup, and they're gone when you close the tab. Each tab gets its own dev game, and your real game is still there when you drop `?dev`. People default to "Dev" (or "Dev 1", "Dev 2"…) instead of "Player". Without `?dev`, none of this shows.
 
 ## Deploying to GitHub Pages
 
@@ -148,9 +156,9 @@ js/game.js        game state machine (TenK.Game)
 js/ai.js          computer player (TenK.AI)
 js/dice.js        3D dice and roll animation (TenK.Dice)
 sounds/sounds.js  the sound effects as base64 data (TenK.SoundData), generated
-js/sound.js       sound effect playback and mute (TenK.Sound)
+js/sound.js       sound effect playback and volume (TenK.Sound)
 js/app.js         UI wiring, rendering, CPU turns
-js/dev.js         dev menu for rigging rolls and playing sounds, with ?dev (TenK.Dev)
+js/dev.js         dev tools for rigging rolls, and the dev menu for sounds, with ?dev (TenK.Dev)
 sounds/           sound effect MP3 files and their credits
 sw.js             service worker for offline play when installed (http(s) only)
 manifest.webmanifest  install details for Add to Home Screen

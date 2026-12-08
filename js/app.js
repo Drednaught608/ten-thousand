@@ -660,15 +660,30 @@
    * The Roll and Bank buttons change their job as the game goes: Roll becomes "Pass the dice" after
    * a bust, the next player's Roll after a pass or a bank, and both get new labels when a throw
    * lands. A quick second click meant for the old button would otherwise land on the new one (a
-   * double-click on "Pass the dice" used to roll for the next player). So for a moment after they
-   * change, presses are ignored, and so is the second click of a double-click.
+   * double-click on "Pass the dice" used to roll for the next player).
+   *
+   * So a press counts from when it began (the button pressed down, not the click at the end): one
+   * that began before the buttons changed, or just after, is the tail of a double-click or a tap
+   * meant for the old button, and is ignored. Anything later is a real press, however quick, since
+   * by then the new label is showing. A finger's double-tap is slower than a mouse's
+   * double-click, so taps get a little longer.
    */
-  var PRESS_SETTLE = 400;   // ms after the buttons change before they take presses again
-  var pressReady = 0;       // performance.now() time when they do
-  function settlePresses() { pressReady = performance.now() + PRESS_SETTLE; }
+  var SETTLE_MOUSE = 150, SETTLE_TOUCH = 250;   // ms after the buttons change
+  var buttonsChanged = -Infinity;               // performance.now() time they last changed
+  var pressDown = null;                         // the last press on Roll or Bank: { el, at, touch }
+  function settlePresses() { buttonsChanged = performance.now(); }
+  function notePressDown(e) {
+    pressDown = { el: e.currentTarget, at: performance.now(), touch: e.pointerType !== 'mouse' };
+  }
   function pressIgnored(e) {
-    if (e && e.detail > 1) return true;   // the second click of a double-click: still the same press
-    return performance.now() < pressReady;
+    var now = performance.now(), began = now, touch = false;
+    // A click (mouse, finger or pen) began when its button went down. Keys and keyboard clicks
+    // (Enter or Space on a focused button) have no press-down: they count from now.
+    if (e && e.type === 'click' && pressDown && pressDown.el === e.currentTarget && now - pressDown.at < 2000) {
+      began = pressDown.at;
+      touch = pressDown.touch;
+    }
+    return began < buttonsChanged + (touch ? SETTLE_TOUCH : SETTLE_MOUSE);
   }
 
   function doEndBust() {
@@ -882,7 +897,16 @@
 
     rows.forEach(function (p, i) {
       var row = h('div', 'ng-row');
-      row.appendChild(h('span', 'ng-num', String(i + 1)));
+      // The number is also the handle for changing the turn order (see bindRowDrag): a pill
+      // with a drag grip (six dots) beside the number.
+      var num = h('button', 'ng-num');
+      num.type = 'button';
+      var grip = h('span', 'ng-grip');
+      grip.setAttribute('aria-hidden', 'true');
+      num.appendChild(grip);
+      num.appendChild(h('span', 'ng-n', String(i + 1)));
+      bindRowDrag(num, row);
+      row.appendChild(num);
       var input = document.createElement('input');
       input.type = 'text';
       input.maxLength = 20;
@@ -905,7 +929,110 @@
       row.appendChild(lab);
       box.appendChild(row);
     });
+    box.classList.toggle('reorderable', count > 1);
+    $('ng-order-hint').hidden = count < 2;
+    renumberRows();
+  }
+
+  /** After the rows move: their numbers, labels and the people's "Player 1, 2..." hints. */
+  function renumberRows() {
+    var rows = document.querySelectorAll('#ng-players .ng-row');
+    Array.prototype.forEach.call(rows, function (row, i) {
+      var num = row.querySelector('.ng-num'), n = i + 1;
+      num.querySelector('.ng-n').textContent = String(n);
+      num.setAttribute('aria-label', rows.length > 1
+        ? 'Player ' + n + ' of ' + rows.length + '. Drag, or use the up and down arrow keys, to change the turn order.'
+        : 'Player 1');
+      row.querySelector('input[type=text]').setAttribute('aria-label', 'Player ' + n + ' name');
+    });
     refreshPeopleHints();
+  }
+
+  /**
+   * Changing the turn order: drag a row by its number (mouse, finger or pen) above or below the
+   * others, or focus the number and press the up and down arrow keys. While dragging, the row
+   * follows the pointer and the others slide out of its way; it drops into the gap on release.
+   */
+  function bindRowDrag(handle, row) {
+    var drag = null;
+
+    // Slide the other rows from where they were to where they are now.
+    function slideOthers(before) {
+      Array.prototype.forEach.call(row.parentNode.children, function (r) {
+        if (r === row || !before.has(r)) return;
+        var dy = before.get(r) - r.getBoundingClientRect().top;
+        if (!dy) return;
+        r.style.transition = 'none';
+        r.style.transform = 'translateY(' + dy + 'px)';
+        r.getBoundingClientRect();   // (apply that before animating back to nothing)
+        r.style.transition = '';
+        r.style.transform = '';
+      });
+    }
+    // Where the list starts on screen (rows' offsetTop counts from it: .ng-players is positioned).
+    function listTop() { return row.parentNode.getBoundingClientRect().top + row.parentNode.clientTop; }
+    function positions() {
+      var m = new Map();
+      Array.prototype.forEach.call(row.parentNode.children, function (r) { m.set(r, r.getBoundingClientRect().top); });
+      return m;
+    }
+
+    handle.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0 || row.parentNode.children.length < 2) return;
+      e.preventDefault();               // no text selection, and the page doesn't scroll under a finger
+      handle.focus({ preventScroll: true });
+      try { handle.setPointerCapture(e.pointerId); } catch (err) { /* older browsers: still works while over it */ }
+      drag = { id: e.pointerId, startY: e.clientY, startTop: row.getBoundingClientRect().top };
+      row.classList.add('dragging');
+    });
+    handle.addEventListener('pointermove', function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      // Where the row would be if it simply followed the pointer.
+      var want = drag.startTop + (e.clientY - drag.startY);
+      var mid = want + row.offsetHeight / 2;
+      // Passing the middle of the row above or below swaps places with it (several, after a
+      // quick flick). Rows are measured at their places in the list, not mid-slide. It's the
+      // other row that moves: taking the dragged row out of the page, even for a moment, would
+      // make the browser let go of the pointer and end the drag.
+      var before = positions(), moved = false;
+      for (;;) {
+        var prev = row.previousElementSibling, next = row.nextElementSibling;
+        if (prev && mid < prev.offsetTop + prev.offsetHeight / 2 + listTop()) {
+          row.parentNode.insertBefore(prev, row.nextElementSibling);
+        } else if (next && mid > next.offsetTop + next.offsetHeight / 2 + listTop()) {
+          row.parentNode.insertBefore(next, row);
+        } else break;
+        moved = true;
+      }
+      if (moved) slideOthers(before);
+      // Keep the row under the pointer, measured from its place in the list now.
+      row.style.transform = 'none';
+      var home = row.getBoundingClientRect().top;
+      row.style.transform = 'translateY(' + (want - home) + 'px)';
+    });
+    function drop(e) {
+      if (!drag || (e && e.pointerId !== drag.id)) return;
+      drag = null;
+      row.classList.remove('dragging');
+      row.style.transform = '';        // settles into its place (css transition)
+      renumberRows();
+    }
+    handle.addEventListener('pointerup', drop);
+    handle.addEventListener('pointercancel', drop);
+    handle.addEventListener('lostpointercapture', drop);
+
+    handle.addEventListener('keydown', function (e) {
+      var up = e.key === 'ArrowUp', down = e.key === 'ArrowDown';
+      if (!up && !down) return;
+      e.preventDefault();
+      var other = up ? row.previousElementSibling : row.nextElementSibling;
+      if (!other) return;
+      var before = positions();
+      row.parentNode.insertBefore(row, up ? other : other.nextElementSibling);
+      slideOthers(before);
+      renumberRows();
+      handle.focus();
+    });
   }
 
   /**
@@ -1327,6 +1454,8 @@
     quietDialogFocus();
     $('btn-roll').addEventListener('click', onRoll);
     $('btn-bank').addEventListener('click', onBank);
+    $('btn-roll').addEventListener('pointerdown', notePressDown);
+    $('btn-bank').addEventListener('pointerdown', notePressDown);
     $('btn-new').addEventListener('click', openNewGame);
     bindSettings();
     bindCheatsheet();

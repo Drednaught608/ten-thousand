@@ -280,7 +280,8 @@
     st.turn.phase = 'over';
     var names = st.winners.map(function (i) { return st.players[i].name; });
     if (st.players.length === 1) {
-      log(st, names[0] + ' reached ' + fmt(st.target) + ' in ' + st.players[0].turns + ' turns!', 'win');
+      var turns = st.players[0].turns;
+      log(st, names[0] + ' reached ' + fmt(st.target) + ' in ' + turns + (turns === 1 ? ' turn!' : ' turns!'), 'win');
     } else {
       log(st, winsText(names) + ' with ' + fmt(max) + '!', 'win');
     }

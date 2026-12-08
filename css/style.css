@@ -1461,12 +1461,42 @@ select:focus, input[type=text]:focus { outline: 2px solid var(--gold); outline-o
 
 .ng-players { display: grid; gap: 8px; margin-bottom: 14px; }
 .ng-row { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.reorderable .ng-row { grid-template-columns: 40px minmax(0, 1fr) auto; }
 .ng-row input[type=text] { min-width: 0; width: 100%; }   /* shrinks to fit a phone instead of pushing "Computer" off */
 .ng-num {
   width: 26px; height: 26px; border-radius: 50%;
-  display: grid; place-items: center;
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+  padding: 0; border: 0; font: inherit;
   background: var(--panel-2); color: var(--gold-2); font-weight: 700; font-size: .85rem;
 }
+/* The drag grip: six dots, the usual "grab here to move" mark. Drawn as a mask so it takes the
+   colour of the text around it. Only shown when there are rows to reorder. */
+.ng-grip {
+  display: inline-block; flex: none;
+  width: 6px; height: 10px;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 10'%3E%3Cg fill='%23000'%3E%3Ccircle cx='1.25' cy='1.4' r='1.15'/%3E%3Ccircle cx='4.75' cy='1.4' r='1.15'/%3E%3Ccircle cx='1.25' cy='5' r='1.15'/%3E%3Ccircle cx='4.75' cy='5' r='1.15'/%3E%3Ccircle cx='1.25' cy='8.6' r='1.15'/%3E%3Ccircle cx='4.75' cy='8.6' r='1.15'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 10'%3E%3Cg fill='%23000'%3E%3Ccircle cx='1.25' cy='1.4' r='1.15'/%3E%3Ccircle cx='4.75' cy='1.4' r='1.15'/%3E%3Ccircle cx='1.25' cy='5' r='1.15'/%3E%3Ccircle cx='4.75' cy='5' r='1.15'/%3E%3Ccircle cx='1.25' cy='8.6' r='1.15'/%3E%3Ccircle cx='4.75' cy='8.6' r='1.15'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+}
+.ng-num .ng-grip { opacity: .5; transition: opacity .12s; }
+.ng-players:not(.reorderable) .ng-num .ng-grip { display: none; }
+.reorderable .ng-num { width: 40px; height: 28px; border-radius: 999px; }   /* a pill: grip, then number */
+.reorderable .ng-num:hover .ng-grip, .ng-row.dragging .ng-num .ng-grip { opacity: 1; }
+.ng-order-hint .ng-grip { vertical-align: -1px; margin: 0 1px; opacity: .8; }
+/* The number is the handle for changing the turn order (js/app.js: bindRowDrag). A finger on it
+   drags the row instead of scrolling the popup. */
+.ng-players { position: relative; }
+.ng-row { position: relative; transition: transform .16s ease; }
+.reorderable .ng-num { cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; }
+.reorderable .ng-num:hover { box-shadow: 0 0 0 2px var(--gold); }
+.ng-num:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.ng-row.dragging {   /* lifted: on its own card of the popup's colour, so it reads clearly over the rows it passes */
+  z-index: 2; transition: none;
+  background: var(--panel); border-radius: 12px;
+  box-shadow: 0 0 0 6px var(--panel), 0 8px 22px 6px var(--shadow);
+}
+.ng-row.dragging .ng-num { cursor: grabbing; background: var(--gold); color: var(--primary-fg, #1b1410); box-shadow: 0 4px 12px var(--shadow); }
+.ng-order-hint { margin: -6px 0 12px; }
 .ng-cpu { display: flex; align-items: center; gap: 6px; font-size: .88rem; color: var(--muted); cursor: pointer; user-select: none; }
 .ng-cpu input { width: 17px; height: 17px; accent-color: var(--gold); }
 .warn { color: var(--warn); font-size: .85rem; margin: 0; }

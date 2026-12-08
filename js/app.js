@@ -480,6 +480,7 @@
       if (myEpoch !== epoch) return;   // the game was replaced while the dice were in the air
       animating = false;
       logShownUpTo = null;
+      settlePresses();   // the buttons just got new labels (or became "Pass the dice")
       render();
       // The bust banner itself comes from render(), so it also survives a reload.
       if (res.bust) Sound.play('bust');
@@ -603,6 +604,21 @@
     }, ms);
   }
 
+  /*
+   * The Roll and Bank buttons change their job as the game goes: Roll becomes "Pass the dice" after
+   * a bust, the next player's Roll after a pass or a bank, and both get new labels when a throw
+   * lands. A quick second click meant for the old button would otherwise land on the new one (a
+   * double-click on "Pass the dice" used to roll for the next player). So for a moment after they
+   * change, presses are ignored, and so is the second click of a double-click.
+   */
+  var PRESS_SETTLE = 400;   // ms after the buttons change before they take presses again
+  var pressReady = 0;       // performance.now() time when they do
+  function settlePresses() { pressReady = performance.now() + PRESS_SETTLE; }
+  function pressIgnored(e) {
+    if (e && e.detail > 1) return true;   // the second click of a double-click: still the same press
+    return performance.now() < pressReady;
+  }
+
   function doEndBust() {
     if (!G.endBust(state)) return;
     if (!state.over) Sound.play('pass');
@@ -612,12 +628,14 @@
   function afterTurnChange() {
     recordIfOver();
     persist();
+    settlePresses();   // the buttons now belong to the next player
     render();
     if (state.over) showGameOver();
     else scheduleCpu();
   }
 
-  function onRoll() {
+  function onRoll(e) {
+    if (pressIgnored(e)) return;
     if (syncFromSave()) return;   // another tab moved the game on: show that instead
     if (!state) { openNewGame(); return; }
     if (state.over) { openNewGame(); return; }   // set up with the same players and settings filled in
@@ -635,7 +653,8 @@
     if (canRig()) doRoll(faces);
   }
 
-  function onBank() {
+  function onBank(e) {
+    if (pressIgnored(e)) return;
     if (syncFromSave()) return;
     if (!canInteract()) return;
     doBank();
@@ -1105,19 +1124,51 @@
     cpuSpeed = CPU_DELAY[v] ? v : 'normal';
   }
 
+  function savePref(key, value) {
+    var prefs = Store.loadPrefs() || {};
+    prefs[key] = value;
+    Store.savePrefs(prefs);
+  }
+
   function setCpuSpeed(v) {
     if (!CPU_DELAY[v]) return;
     cpuSpeed = v;
-    var prefs = Store.loadPrefs() || {};
-    prefs.cpuSpeed = v;
-    Store.savePrefs(prefs);
+    savePref('cpuSpeed', v);
     if (cpuTimer) scheduleCpu();   // a computer waiting to move uses the new speed straight away
+  }
+
+  /*
+   * Themes (css/style.css). index.html applies the saved one before the page shows; this keeps
+   * it up to date when it's changed here or in another tab.
+   */
+  var THEMES = ['cozy-dark', 'cozy-light', 'dark', 'light', 'starlight', 'doodle'];
+  function savedTheme() {
+    var prefs = Store.loadPrefs();
+    return prefs && THEMES.indexOf(prefs.theme) >= 0 ? prefs.theme : THEMES[0];
+  }
+  function applyTheme(theme) {
+    var root = document.documentElement;
+    if (theme === THEMES[0]) root.removeAttribute('data-theme');
+    else root.setAttribute('data-theme', theme);
+    // The browser's own bar on phones (and the installed app's) matches the header.
+    var meta = document.querySelector('meta[name="theme-color"]');
+    var bar = window.getComputedStyle(root).getPropertyValue('--bar').trim();
+    if (meta && bar) meta.setAttribute('content', bar);
+  }
+  function setTheme(theme) {
+    if (THEMES.indexOf(theme) < 0) return;
+    savePref('theme', theme);
+    applyTheme(theme);
   }
 
   function renderSettings() {
     renderVolume();
     Array.prototype.forEach.call(document.querySelectorAll('input[name=cpu-speed]'), function (r) {
       r.checked = r.value === cpuSpeed;
+    });
+    var theme = savedTheme();
+    Array.prototype.forEach.call(document.querySelectorAll('input[name=theme]'), function (r) {
+      r.checked = r.value === theme;
     });
   }
 
@@ -1127,21 +1178,40 @@
     showDialog($('dlg-settings'));
   }
 
+  /**
+   * The Scoring table under the scoreboard stays the way it was last left, open or folded away.
+   * Not a setting, just remembered with them.
+   */
+  function bindCheatsheet() {
+    var cs = $('cheatsheet');
+    var prefs = Store.loadPrefs();
+    cs.open = !!(prefs && prefs.scoringOpen);
+    cs.addEventListener('toggle', function () {
+      var now = Store.loadPrefs();
+      if (!!(now && now.scoringOpen) !== cs.open) savePref('scoringOpen', cs.open);
+    });
+  }
+
   function bindSettings() {
-    $('btn-sound').addEventListener('click', function () { Sound.stepVolume(); renderVolume(); });
+    // Each volume change plays a short preview at the new level (silent when it's muted).
+    $('btn-sound').addEventListener('click', function () { Sound.stepVolume(); renderVolume(); Sound.preview(); });
     $('btn-settings').addEventListener('click', openSettings);
     $('set-volume').addEventListener('input', function () {
       Sound.setVolume(Number($('set-volume').value));
       renderVolume();
     });
-    // Letting go of the slider plays a sound at the new level.
-    $('set-volume').addEventListener('change', function () { Sound.play('roll-2'); });
+    // Letting go of the slider plays the preview at the new level.
+    $('set-volume').addEventListener('change', function () { Sound.preview(); });
     $('set-mute').addEventListener('click', function () {
       Sound.setVolume(Sound.volume() ? 0 : lastVolume);
       renderVolume();
+      Sound.preview();
     });
     Array.prototype.forEach.call(document.querySelectorAll('input[name=cpu-speed]'), function (r) {
       r.addEventListener('change', function () { if (r.checked) setCpuSpeed(r.value); });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('input[name=theme]'), function (r) {
+      r.addEventListener('change', function () { if (r.checked) setTheme(r.value); });
     });
     renderVolume();
   }
@@ -1203,6 +1273,7 @@
     $('btn-bank').addEventListener('click', onBank);
     $('btn-new').addEventListener('click', openNewGame);
     bindSettings();
+    bindCheatsheet();
     bindMenu();
     $('btn-records').addEventListener('click', openRecords);
     $('btn-rules').addEventListener('click', function () {
@@ -1253,8 +1324,8 @@
         var i = Number(k) - 1;
         toggleDie(i);
         e.preventDefault();
-      } else if (k === 'r') { onRoll(); e.preventDefault(); }
-      else if (k === 'b') { onBank(); e.preventDefault(); }
+      } else if (k === 'r') { if (!e.repeat) onRoll(); e.preventDefault(); }   // holding a key down isn't more presses
+      else if (k === 'b') { if (!e.repeat) onBank(); e.preventDefault(); }
     });
   }
 
@@ -1274,6 +1345,7 @@
   function init() {
     registerServiceWorker();
     loadCpuSpeed();
+    applyTheme(savedTheme());
     bind();
     // Re-check whether the game fits whenever the screen or the page's size changes.
     window.addEventListener('resize', updateFit);
@@ -1286,7 +1358,7 @@
       if (e.key === null || e.key === Store.sessionKey) syncFromSave();
       // Settings changed in another tab apply here too.
       if (e.key === null || e.key === Sound.key) { Sound.reload(); renderVolume(); }
-      if (e.key === null || e.key === Store.prefsKey) { loadCpuSpeed(); if ($('dlg-settings').open) renderSettings(); if (cpuTimer) scheduleCpu(); }
+      if (e.key === null || e.key === Store.prefsKey) { loadCpuSpeed(); applyTheme(savedTheme()); if ($('dlg-settings').open) renderSettings(); if (cpuTimer) scheduleCpu(); }
     });
     // Back on the page (switched tabs or apps, or restored from the back/forward cache):
     // catch up with any change made meanwhile, then let a waiting computer carry on.

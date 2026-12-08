@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Ten Thousand</title>
   <meta name="description" content="Play the dice game Ten Thousand in your browser. Six dice, all pointers, busts, sound effects and computer opponents.">
-  <meta name="theme-color" content="#120e0b">
+  <meta name="theme-color" content="#221c17">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='6' y='6' width='52' height='52' rx='12' fill='%23fbf6ea'/%3E%3Ccircle cx='20' cy='20' r='5' fill='%23222'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23c4262e'/%3E%3Ccircle cx='44' cy='44' r='5' fill='%23222'/%3E%3C/svg%3E">
   <!-- Add to Home Screen: icon and app-style display on phones. -->
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
@@ -26,6 +26,22 @@
       document.head.appendChild(link);
     })();
 
+    // The theme from Settings, applied before anything is drawn so the page never flashes in
+    // the wrong colours. (Dev mode, ?dev, keeps its settings in this tab: see js/storage.js.)
+    (function () {
+      try {
+        var q = location.search;
+        var dev = /[?&]dev(=[^&]*)?(&|$)/.test(q) && !/[?&]dev=(0|off|false)(&|$)/.test(q);
+        var prefs = JSON.parse((dev ? sessionStorage : localStorage).getItem('tenthousand.prefs.v1') || 'null');
+        var theme = prefs && prefs.theme;
+        if (/^(cozy-light|light|dark|starlight|doodle)$/.test(theme)) document.documentElement.setAttribute('data-theme', theme);
+        // Light themes want dark status bar text in the installed iPhone app.
+        if (/^(cozy-light|light|doodle)$/.test(theme)) {
+          var bar = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+          if (bar) bar.setAttribute('content', 'default');
+        }
+      } catch (e) { /* the default theme */ }
+    })();
     // Keep the page hidden until js/app.js has drawn the game, so the half-built layout never
     // flashes on screen while the scripts load. A fallback shows it anyway after 4 seconds.
     (function () {
@@ -50,9 +66,11 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="css/style.css?v=22">
+  <link rel="stylesheet" href="css/style.css?v=23">
 </head>
 <body>
+  <!-- The Starlight theme's moving sky: an aurora down each side (CSS), and twinkling and shooting stars and the moon drawn by js/sky.js (hidden in other themes) -->
+  <div class="sky" id="sky" aria-hidden="true"><div class="aurora aurora-left"><i></i><i></i><i></i></div><div class="aurora"><i></i><i></i><i></i></div></div>
   <header class="topbar">
     <div class="brand">
       <span class="brand-die" aria-hidden="true"></span>
@@ -95,7 +113,7 @@
       <h2 id="scores-h">Scoreboard</h2>
       <p id="target-info" class="muted small-text"></p>
       <ol id="scoreboard" class="scoreboard"></ol>
-      <details class="cheatsheet">
+      <details class="cheatsheet" id="cheatsheet">
         <summary>Scoring</summary>
         <table>
           <tbody>
@@ -289,6 +307,20 @@
     <form method="dialog">
       <h2>Settings</h2>
       <div class="setting">
+        <span class="setting-label" id="set-theme-label">Theme</span>
+        <!-- Two rows, Dark and Light, with the three families across: Cozy, Simple, and the playful pair. -->
+        <div class="themes" role="radiogroup" aria-labelledby="set-theme-label">
+          <span class="themes-row" aria-hidden="true">&#9790; Dark</span>
+          <label class="theme-opt"><input type="radio" name="theme" value="cozy-dark" aria-label="Cozy dark"><span class="theme-swatch" style="--s-bg: #16120f; --s-panel: #2b231d; --s-accent: #e8b54a; --s-text: #f2ebdf;" aria-hidden="true"><span class="sw-bar"></span><span class="sw-panel"></span><span class="sw-felt"></span><span class="sw-dot"></span></span><span class="theme-name">Cozy</span></label>
+          <label class="theme-opt"><input type="radio" name="theme" value="dark" aria-label="Dark"><span class="theme-swatch" style="--s-bg: #13181f; --s-panel: #272e38; --s-accent: #2f81f7; --s-text: #e6edf3;" aria-hidden="true"><span class="sw-bar"></span><span class="sw-panel"></span><span class="sw-felt"></span><span class="sw-dot"></span></span><span class="theme-name">Simple</span></label>
+          <label class="theme-opt"><input type="radio" name="theme" value="starlight" aria-label="Starlight"><span class="theme-swatch" style="--s-bg: #0a0d24; --s-panel: #10153a; --s-accent: #a9b8ff; --s-text: #e8ecff;" aria-hidden="true"><span class="sw-bar"></span><span class="sw-panel"></span><span class="sw-felt"></span><span class="sw-dot"></span></span><span class="theme-name">Starlight</span></label>
+          <span class="themes-row" aria-hidden="true">&#9788; Light</span>
+          <label class="theme-opt"><input type="radio" name="theme" value="cozy-light" aria-label="Cozy light"><span class="theme-swatch" style="--s-bg: #e7dac2; --s-panel: #f5ecdc; --s-accent: #b77d1c; --s-text: #3b2d20;" aria-hidden="true"><span class="sw-bar"></span><span class="sw-panel"></span><span class="sw-felt"></span><span class="sw-dot"></span></span><span class="theme-name">Cozy</span></label>
+          <label class="theme-opt"><input type="radio" name="theme" value="light" aria-label="Light"><span class="theme-swatch" style="--s-bg: #e5e9ee; --s-panel: #ffffff; --s-accent: #0969da; --s-text: #1f2328;" aria-hidden="true"><span class="sw-bar"></span><span class="sw-panel"></span><span class="sw-felt"></span><span class="sw-dot"></span></span><span class="theme-name">Simple</span></label>
+          <label class="theme-opt"><input type="radio" name="theme" value="doodle" aria-label="Doodle"><span class="theme-swatch" style="--s-bg: #f5f0e4; --s-panel: #ffffff; --s-accent: #ffd23f; --s-text: #2d2a26;" aria-hidden="true"><span class="sw-bar"></span><span class="sw-panel"></span><span class="sw-felt"></span><span class="sw-dot"></span></span><span class="theme-name">Doodle</span></label>
+        </div>
+      </div>
+      <div class="setting">
         <label class="setting-label" for="set-volume">Volume</label>
         <div class="volume-row">
           <button type="button" class="btn small ghost icon-btn volume-btn" id="set-mute" data-level="3" aria-label="Mute">
@@ -334,14 +366,15 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="js/scoring.js?v=22"></script>
-  <script src="js/storage.js?v=22"></script>
-  <script src="js/game.js?v=22"></script>
-  <script src="js/ai.js?v=22"></script>
-  <script src="js/dice.js?v=22"></script>
-  <script src="sounds/sounds.js?v=22"></script>
-  <script src="js/sound.js?v=22"></script>
-  <script src="js/app.js?v=22"></script>
-  <script src="js/dev.js?v=22"></script>
+  <script src="js/scoring.js?v=23"></script>
+  <script src="js/storage.js?v=23"></script>
+  <script src="js/game.js?v=23"></script>
+  <script src="js/ai.js?v=23"></script>
+  <script src="js/dice.js?v=23"></script>
+  <script src="sounds/sounds.js?v=23"></script>
+  <script src="js/sound.js?v=23"></script>
+  <script src="js/app.js?v=23"></script>
+  <script src="js/dev.js?v=23"></script>
+  <script src="js/sky.js?v=23"></script>
 </body>
 </html>

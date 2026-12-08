@@ -1,19 +1,79 @@
 /* Ten Thousand: styles */
 
+/*
+ * Themes. The page around the table follows the theme; the table itself (felt, wood, dice and
+ * the banners on it) looks the same in all of them. Picked in Settings (js/app.js), set on
+ * <html data-theme="..."> before the page shows (index.html), and saved with the settings.
+ *   cozy-dark   (the default) warm browns and gold on linen, like a games room at night
+ *   cozy-light  the same warm style on paper (parchment colours)
+ *   light, dark simple, flat, neutral themes like most sites: blue accents, no texture
+ *   starlight   (fun, dark) a twinkling starfield, nebulae and an aurora, glass panels, soft moonlit blues, an indigo
+ *               felt table in soft dark wood
+ *   doodle      (fun, light) a child's sketchpad: crayon drawings, hand-drawn sticker panels in ink
+ * The two fun themes also restyle the table's frame (and Starlight its felt); the dice are always the same.
+ */
 :root {
-  --bar: #120e0b;            /* top bar, and the status bar strip in the installed app */
+  color-scheme: dark;
   --top-gap: 0px;            /* extra room above the top bar; set in the installed app (below) */
+  --size: 66px;
+  --radius: 14px;
+
+  --bar: #221c17;            /* top bar, and the status bar strip in the installed app */
   --bg: #16120f;
+  --page-glow: #2a211a;      /* the soft light at the top of the page */
+  --scrollbar: #4d4035 #1c1713;   /* scrollbar thumb and track (or auto: the browser's own) */
+  --texture-blend: soft-light;    /* how --texture mixes with the colours under it */
+  /* The page's texture: linen here, paper in Cozy light. SVG noise lit from the top left,
+     grey around the middle, so blended with soft-light (body) it only adds relief:
+     highlights and shadows on whatever the background colour is. */
+  --texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='t' x='0' y='0' width='100%' height='100%'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7 .03' numOctaves='2' seed='4' stitchTiles='stitch' result='v'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.03 .7' numOctaves='2' seed='9' stitchTiles='stitch' result='h'/%3E%3CfeComposite in='v' in2='h' operator='arithmetic' k2='.5' k3='.5'/%3E%3CfeDiffuseLighting lighting-color='%23fff' surfaceScale='1.6'%3E%3CfeDistantLight azimuth='225' elevation='55'/%3E%3C/feDiffuseLighting%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='0.4' intercept='0.172'/%3E%3CfeFuncG type='linear' slope='0.4' intercept='0.172'/%3E%3CfeFuncB type='linear' slope='0.4' intercept='0.172'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23t)'/%3E%3C/svg%3E");
   --panel: #221c17;
   --panel-2: #2b231d;
   --line: #3a3029;
   --text: #f2ebdf;
   --muted: #a99a88;
-  --gold: #e8b54a;
-  --gold-2: #f6d27e;
+  --heading: var(--gold-2);
+  --font-heading: Georgia, "Times New Roman", serif;
+  --gold: #e8b54a;           /* the accent: borders, outlines, progress */
+  --gold-2: #f6d27e;         /* the accent as text */
   --green: #3fae6a;
   --red: #e0524a;
   --pointers: #ff8a3d;
+  --good: #7fe0a4;
+  --bad: #ffb3ac;
+  --warn: #ffc58a;
+  --current-bg: #33281e;
+  --current-ring: rgba(232, 181, 74, .25);
+  --current-glow: rgba(232, 181, 74, .12);
+  --winner-bg: #1f3326;
+  --track: #1a1511;          /* progress bar tracks */
+  --field: #1a1511;          /* text fields and menus */
+  --badge-fg: #dccbb1;
+  --badge-bg: #43372d;
+  --log-latest: rgba(255, 255, 255, .04);
+  --backdrop: rgba(8, 6, 4, .7);
+  --toast-bg: #f2ebdf;
+  --toast-fg: #1e1914;
+  --shadow: rgba(0, 0, 0, .55);
+  --button-shadow: rgba(0, 0, 0, .35);
+  --primary-bg: linear-gradient(#f3c862, #d9a136);
+  --primary-hover: linear-gradient(#f8d47a, #e2ab40);
+  --primary-fg: #2a1d08;
+  --primary-border: #b9862a;
+  --primary-edge: #8f6519;
+  --bank-bg: linear-gradient(#4cc27b, #2f9658);
+  --bank-hover: linear-gradient(#5bd189, #36a462);
+  --bank-fg: #06210f;
+  --bank-border: #2a7f4b;
+  --bank-edge: #1d5f37;
+  --frame: repeating-linear-gradient(95deg, rgba(255, 255, 255, .035) 0 2px, transparent 2px 9px),
+           linear-gradient(#7c4b27, #4b2a13);
+  --frame-shadow: rgba(0, 0, 0, .55);
+  --dev-fg: #e3c2dc;          /* dev controls: a warm plum, set apart from the game's gold */
+  --dev-bg: rgba(128, 78, 116, .22);
+  --dev-border: #6f4c66;
+
+  /* The table: the same in every theme. */
   --felt-1: #2f8a4f;
   --felt-2: #1d6738;
   --felt-3: #12472a;
@@ -21,11 +81,157 @@
   --die-edge: #e4dac6;
   --pip: #1e1b18;
   --pip-one: #c4262e;
-  --size: 66px;
-  --radius: 14px;
+}
+
+html[data-theme="cozy-light"] {
+  color-scheme: light;
+  --bar: #e5d7bd;
+  --bg: #e7dac2;
+  --page-glow: #f1e6d2;
+  --scrollbar: #c2aa82 #e2d4bb;
+  --texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='t' x='0' y='0' width='100%' height='100%'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.09' numOctaves='4' seed='3' stitchTiles='stitch'/%3E%3CfeDiffuseLighting lighting-color='%23fff' surfaceScale='1.2'%3E%3CfeDistantLight azimuth='225' elevation='55'/%3E%3C/feDiffuseLighting%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='1.1' intercept='-0.401'/%3E%3CfeFuncG type='linear' slope='1.1' intercept='-0.401'/%3E%3CfeFuncB type='linear' slope='1.1' intercept='-0.401'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23t)'/%3E%3C/svg%3E");
+  --panel: #f5ecdc;
+  --panel-2: #ebdec7;
+  --line: #d3bd99;
+  --text: #3b2d20;
+  --muted: #715d48;
+  --gold: #b77d1c;
+  --gold-2: #7f520b;
+  --green: #2c8a52;
+  --red: #c23b32;
+  --pointers: #a24a08;
+  --good: #1d7342;
+  --bad: #a12d25;
+  --warn: #8a4c0c;
+  --current-bg: #f3e1bd;
+  --current-ring: rgba(196, 138, 38, .35);
+  --current-glow: rgba(196, 138, 38, .18);
+  --winner-bg: #dcebd9;
+  --track: #e0d0b4;
+  --field: #faf4e9;
+  --badge-fg: #5a452f;
+  --badge-bg: #dfcdad;
+  --log-latest: rgba(140, 95, 35, .08);
+  --backdrop: rgba(70, 45, 20, .35);
+  --toast-bg: #3b2d20;
+  --toast-fg: #f8f1e4;
+  --shadow: rgba(90, 60, 25, .25);
+  --button-shadow: rgba(90, 60, 25, .2);
+  --frame-shadow: rgba(70, 40, 15, .35);
+  --dev-fg: #7a3a6c;
+  --dev-bg: rgba(140, 78, 124, .1);
+  --dev-border: #c49ab8;
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
+  --bar: #f6f8fa;
+  --bg: #e5e9ee;
+  --page-glow: transparent;
+  --scrollbar: auto;
+  --texture: none;
+  --panel: #ffffff;
+  --panel-2: #f2f4f7;
+  --line: #c9d1d9;
+  --text: #1f2328;
+  --muted: #57606a;
+  --heading: var(--text);
+  --font-heading: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --gold: #0969da;
+  --gold-2: #0a5bc4;
+  --green: #1a7f37;
+  --red: #cf222e;
+  --pointers: #bc4c00;
+  --good: #1a7f37;
+  --bad: #b31d28;
+  --warn: #9a6700;
+  --current-bg: #e3f1ff;
+  --current-ring: rgba(9, 105, 218, .3);
+  --current-glow: transparent;
+  --winner-bg: #dafbe1;
+  --track: #dde3ea;
+  --field: #ffffff;
+  --badge-fg: #424a53;
+  --badge-bg: #dde3ea;
+  --log-latest: #f6f8fa;
+  --backdrop: rgba(31, 35, 40, .45);
+  --toast-bg: #1f2328;
+  --toast-fg: #ffffff;
+  --shadow: rgba(31, 35, 40, .15);
+  --button-shadow: transparent;
+  --primary-bg: #0969da;
+  --primary-hover: #0860ca;
+  --primary-fg: #ffffff;
+  --primary-border: #0969da;
+  --primary-edge: transparent;
+  --bank-bg: #1f883d;
+  --bank-hover: #1c8139;
+  --bank-fg: #ffffff;
+  --bank-border: #1f883d;
+  --bank-edge: transparent;
+  --frame: #9aa4af;
+  --frame-shadow: rgba(31, 35, 40, .12);
+  --dev-fg: #8250df;
+  --dev-bg: #fbefff;
+  --dev-border: #d8b9ff;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bar: #0e1217;
+  --bg: #13181f;
+  --page-glow: transparent;
+  --scrollbar: auto;
+  --texture: none;
+  --panel: #1b2129;
+  --panel-2: #272e38;
+  --line: #3d444d;
+  --text: #e6edf3;
+  --muted: #9198a1;
+  --heading: var(--text);
+  --font-heading: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --gold: #2f81f7;
+  --gold-2: #58a6ff;
+  --green: #3fb950;
+  --red: #f85149;
+  --pointers: #f0883e;
+  --good: #3fb950;
+  --bad: #ff7b72;
+  --warn: #d29922;
+  --current-bg: #152a46;
+  --current-ring: rgba(47, 129, 247, .35);
+  --current-glow: transparent;
+  --winner-bg: #12261c;
+  --track: #3a414b;
+  --field: #0d1117;
+  --badge-fg: #c9d1d9;
+  --badge-bg: #3a424d;
+  --log-latest: rgba(255, 255, 255, .04);
+  --backdrop: rgba(1, 4, 9, .7);
+  --toast-bg: #e6edf3;
+  --toast-fg: #0d1117;
+  --shadow: rgba(1, 4, 9, .6);
+  --button-shadow: transparent;
+  --primary-bg: #1f6feb;
+  --primary-hover: #388bfd;
+  --primary-fg: #ffffff;
+  --primary-border: #1f6feb;
+  --primary-edge: transparent;
+  --bank-bg: #238636;
+  --bank-hover: #2ea043;
+  --bank-fg: #ffffff;
+  --bank-border: #238636;
+  --bank-edge: transparent;
+  --frame: #3d444d;
+  --frame-shadow: rgba(1, 4, 9, .5);
+  --dev-fg: #d2a8ff;
+  --dev-bg: rgba(130, 80, 223, .15);
+  --dev-border: #6e40c9;
 }
 
 * { box-sizing: border-box; }
+/* Scrollbars in the theme's colours (inherited by everything that scrolls: the page, popups, the log). */
+html { scrollbar-color: var(--scrollbar); }
 [hidden] { display: none !important; }
 
 html, body { margin: 0; }
@@ -63,16 +269,18 @@ html.standalone { --top-gap: 24px; }
 
 body {
   background:
-    radial-gradient(1200px 600px at 50% -10%, #2a211a 0%, transparent 70%),
+    var(--texture),
+    radial-gradient(1200px 600px at 50% -10%, var(--page-glow) 0%, transparent 70%),
     var(--bg);
+  background-blend-mode: var(--texture-blend), normal;
   color: var(--text);
   font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   min-height: 100vh;
 }
 
-h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; font-weight: 700; letter-spacing: .01em; }
-h2 { font-size: 1.1rem; margin: 0 0 .6rem; color: var(--gold-2); }
-h3 { font-size: 1rem; margin: 1.2rem 0 .5rem; color: var(--gold-2); }
+h1, h2, h3 { font-family: var(--font-heading); font-weight: 700; letter-spacing: .01em; }
+h2 { font-size: 1.1rem; margin: 0 0 .6rem; color: var(--heading); }
+h3 { font-size: 1rem; margin: 1.2rem 0 .5rem; color: var(--heading); }
 
 .muted { color: var(--muted); }
 .small-text { font-size: .82rem; }
@@ -88,6 +296,451 @@ kbd {
   color: var(--text);
 }
 
+/* Starlight: a starfield with nebula glows and an aurora, glassy panels edged in moonlit blue, a felt table in dark wood. */
+html[data-theme="starlight"] {
+  color-scheme: dark;
+  --bar: #070a1c;
+  --bg: #0a0d24;
+  --page-glow: rgba(90, 120, 255, .18);
+  --texture: radial-gradient(700px 480px at 12% 18%, rgba(122, 92, 255, .22), transparent 70%),
+             radial-gradient(640px 460px at 88% 72%, rgba(40, 190, 255, .14), transparent 70%),
+             radial-gradient(520px 380px at 60% 110%, rgba(255, 90, 200, .10), transparent 70%);
+  --texture-blend: normal;
+  --scrollbar: #33407a #0b0f26;
+  --panel: #10153a;
+  --panel-2: #192057;
+  --line: #2d3a7a;
+  --text: #e8ecff;
+  --muted: #a4acd8;
+  --heading: var(--gold-2);
+  --font-heading: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+  --gold: #a9b8ff;            /* moonlit periwinkle, softer than neon cyan */
+  --gold-2: #c7d2ff;
+  --green: #8fdcb8;
+  --red: #ff5c8a;
+  --pointers: #ffb347;
+  --good: #9fe6c4;
+  --bad: #ff8fb1;
+  --warn: #ffd27a;
+  --current-bg: #18285e;
+  --current-ring: rgba(169, 184, 255, .4);
+  --current-glow: rgba(169, 184, 255, .2);
+  --winner-bg: #123a3a;
+  --track: #263070;
+  --field: #0b0f2c;
+  --badge-fg: #e3c8ff;
+  --badge-bg: #3a2a72;
+  --log-latest: rgba(199, 210, 255, .06);
+  --backdrop: rgba(3, 4, 16, .72);
+  --toast-bg: #c7d2ff;
+  --toast-fg: #061026;
+  --shadow: rgba(0, 0, 10, .6);
+  --button-shadow: rgba(140, 160, 255, .2);
+  --primary-bg: linear-gradient(#d3dcff, #a3b3f5);
+  --primary-hover: linear-gradient(#e0e7ff, #b3c1fa);
+  --primary-fg: #04112b;
+  --primary-border: #8a9ce8;
+  --primary-edge: #5e6fbd;
+  --bank-bg: linear-gradient(#b4ecd2, #7fcfaa);
+  --bank-hover: linear-gradient(#c4f2dc, #8fd9b6);
+  --bank-fg: #03200f;
+  --bank-border: #6fbf9a;
+  --bank-edge: #4a8f6f;
+  --frame: repeating-linear-gradient(95deg, rgba(255, 255, 255, .03) 0 2px, transparent 2px 9px),
+           linear-gradient(#4b382d, #2a1d16);   /* a soft dark walnut, grained like Cozy dark's */
+  --frame-shadow: rgba(0, 0, 12, .6);
+  --felt-1: #2d3f9e;
+  --felt-2: #1d2a74;
+  --felt-3: #111947;
+  --dev-fg: #d2c6ff;          /* lavender, like the violet at the aurora's top */
+  --dev-bg: rgba(150, 132, 255, .13);
+  --dev-border: #5b519e;
+}
+/* Glass panels: the stars show faintly through. (No backdrop blur: with the stars twinkling behind,
+   the browser would have to redo every panel's blur on every frame.) */
+html[data-theme="starlight"] .panel, html[data-theme="starlight"] .status, html[data-theme="starlight"] .stat, html[data-theme="starlight"] .kept {
+  background: rgba(16, 21, 58, .86);
+  box-shadow: 0 0 0 1px rgba(169, 184, 255, .06), 0 0 22px rgba(140, 160, 255, .07);
+}
+html[data-theme="starlight"] .table-wrap {   /* the wood, with a faint cool glow from the sky */
+  box-shadow: 0 14px 30px var(--frame-shadow), 0 0 28px rgba(120, 160, 255, .14),
+              inset 0 2px 0 rgba(255, 255, 255, .12), inset 0 -3px 0 rgba(0, 0, 0, .35);
+}
+/* The title: a faint halo on the letters, and a soft moonlit glow behind the words, even from
+   end to end, like light coming from behind them. */
+html[data-theme="starlight"] .brand h1 {
+  letter-spacing: .04em;
+  text-shadow: 0 0 8px rgba(169, 184, 255, .35);
+  position: relative;
+  isolation: isolate;                    /* keeps the glow behind the text but above the bar */
+}
+html[data-theme="starlight"] .brand h1::before {
+  content: "";
+  position: absolute;
+  inset: -2px -8px;
+  z-index: -1;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, rgba(150, 168, 255, .1) 10%, rgba(150, 168, 255, .1) 90%, transparent);
+  filter: blur(7px);
+  pointer-events: none;
+}
+html[data-theme="starlight"] .topbar .topnav .btn { font-family: var(--font-heading); font-weight: 500; }   /* monospace, like the headings */
+
+/* Starlight: a sky layer behind the page (index.html, hidden in other themes). js/sky.js draws it on
+   a canvas: every star twinkles, and now and then a shooting star crosses, each from a random
+   place in a random direction. (With reduced motion, the stars keep still and none cross.) */
+.sky { display: none; }
+html[data-theme="starlight"] .sky {
+  display: block;
+  position: fixed; inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+html[data-theme="starlight"] .layout { position: relative; z-index: 1; }   /* the game stays above the sky */
+.sky-stars { position: absolute; inset: 0; width: 100%; height: 100%; }   /* every star, drawn and twinkled by js/sky.js */
+html:not([data-theme="starlight"]) .sky-stars { display: none; }
+/* Tonight's moon (js/sky.js draws its real phase). js/sky.js places it: by the scoreboard, or
+   on a phone behind the Set Aside box; this is only where it starts. */
+.sky-moon { position: absolute; left: 8vw; bottom: 14vh; width: 64px; height: 64px; }
+html:not([data-theme="starlight"]) .sky-moon { display: none; }
+html[data-theme="starlight"] .sky { will-change: transform; }   /* its own layer: redrawing the stars leaves the game alone */
+/* A subtle aurora down each side: three soft curtains of light (green, teal, a touch of
+   violet), blurred and faded out toward the middle and bottom of the page. Each sways and
+   brightens on its own rhythm (14 to 21 seconds a sway: unhurried, like a quiet real aurora,
+   but quick enough to see it moving). Screen-blended, so the stars still show through. The left
+   one is the right one mirrored and out of step with it, on whichever side the moon isn't: up
+   top while the moon is under the scoreboard, low down when the moon is up beside it (js/sky.js
+   marks that with .moon-high), so the moon always has clear sky. */
+.aurora { display: none; }
+html[data-theme="starlight"] .aurora {
+  display: block;
+  position: absolute;
+  top: 14vh; right: -4vw;   /* below the top-right corner, where the game log sits on wide screens */
+  width: min(56vw, 680px); height: 86vh;
+  mix-blend-mode: screen;
+  opacity: .7;
+  filter: blur(16px);
+  -webkit-mask-image: radial-gradient(ellipse 75% 80% at 72% 30%, #000 25%, transparent 72%);
+  mask-image: radial-gradient(ellipse 75% 80% at 72% 30%, #000 25%, transparent 72%);
+}
+html[data-theme="starlight"] .aurora-left {
+  top: 3vh; right: auto; left: -4vw;
+  height: 62vh;
+  opacity: .55;
+  transform: scaleX(-1);    /* mirrored: its curtains lean the other way */
+}
+html[data-theme="starlight"] .sky.moon-high .aurora-left { top: 50vh; height: 62vh; }   /* down in the bottom-left corner */
+/* On a phone the game fills the screen, so the sky shows mostly through the panels: the glass
+   is clearer, the moon sits behind the empty end of the Set Aside box (js/sky.js), one aurora
+   glows behind the status and totals up top, and the other rises from the bottom left into
+   the open strip between the buttons and the scoreboard. */
+@media (max-width: 760px) {
+  html[data-theme="starlight"] .panel, html[data-theme="starlight"] .status, html[data-theme="starlight"] .stat, html[data-theme="starlight"] .kept {
+    background: rgba(16, 21, 58, .62);
+  }
+  html[data-theme="starlight"] .aurora { top: 2vh; right: -10vw; width: 90vw; height: 40vh; opacity: 1; }
+  html[data-theme="starlight"] .aurora-left { top: 76vh; left: -6vw; width: 90vw; height: 40vh; opacity: 1; }
+}
+.aurora i {
+  position: absolute;
+  top: 0; height: 100%; width: 30%;
+  border-radius: 50% / 22%;
+  transform-origin: 50% 0;
+  animation: aurora-sway 22s ease-in-out infinite alternate;
+}
+.aurora i:nth-child(1) { left: 12%; background: linear-gradient(180deg, transparent 0%, rgba(100, 255, 190, .75) 24%, rgba(70, 220, 255, .35) 55%, transparent 85%); animation-duration: 14s; animation-delay: -4s; }
+.aurora i:nth-child(2) { left: 38%; background: linear-gradient(180deg, transparent 4%, rgba(80, 240, 220, .6) 28%, rgba(90, 170, 255, .3) 58%, transparent 88%); animation-duration: 18s; animation-delay: -10s; }
+.aurora i:nth-child(3) { left: 63%; background: linear-gradient(180deg, transparent 8%, rgba(170, 130, 255, .45) 30%, rgba(110, 230, 210, .25) 60%, transparent 90%); animation-duration: 21s; animation-delay: -2s; }
+.aurora-left i:nth-child(1) { animation-duration: 16s; animation-delay: -11s; }
+.aurora-left i:nth-child(2) { animation-duration: 20s; animation-delay: -3s; }
+.aurora-left i:nth-child(3) { animation-duration: 15s; animation-delay: -8s; }
+@keyframes aurora-sway {
+  0%   { transform: skewX(-16deg) translateX(0) scaleY(1); opacity: .65; }
+  50%  { transform: skewX(-7deg) translateX(9%) scaleY(1.08); opacity: 1; }
+  100% { transform: skewX(-22deg) translateX(-7%) scaleY(.94); opacity: .55; }
+}
+
+
+/* Doodle: a child's sketchpad. Crayon drawings all over plain paper (a house, people, a cat, a
+   rocket, a tree, a fish, a butterfly, a car, balloons, a boat, a snail, birds and scribbles),
+   a spiral binding along the top, and the game drawn on by hand. */
+html[data-theme="doodle"] {
+  color-scheme: light;
+  --bar: #8d623d;            /* kraft brown, like a sketchpad's cardboard cover */
+  --rings: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='22' viewBox='0 0 26 22'%3E%3Cellipse cx='13' cy='15' rx='4.5' ry='4' fill='%23d9d2c3' stroke='%238d857a' stroke-width='1.5'/%3E%3Cpath d='M10 15 C8 6 18 2 17 11' fill='none' stroke='%235a554e' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");   /* one wire loop of the binding */
+  --bg: #f5f0e4;
+  --page-glow: transparent;
+  --texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='760' height='760'%3E%3Cg stroke-linecap='round' stroke-linejoin='round' opacity='.4'%3E%3Cg transform='translate(70 70) rotate(-6) scale(1)'%3E%3Cpath d='M2 31 L-1 80 L61 81 L59 30' stroke='%23ff6b6b' stroke-width='3' fill='%23ff6b6b' fill-opacity='.12'/%3E%3Cpath d='M-8 34 L30 1 L67 33' stroke='%23ff9f2e' stroke-width='3' fill='none'/%3E%3Cpath d='M24 81 V59 H37 V81' stroke='%23a0643c' stroke-width='3' fill='none'/%3E%3Cpath d='M7 43 h14 v13 h-14 z M14 43 v13 M7 49 h14' stroke='%234d7cff' stroke-width='3' fill='none'/%3E%3Cpath d='M44 19 V3 H53 V26' stroke='%23a0643c' stroke-width='3' fill='none'/%3E%3Cpath d='M49 -2 q-7 -6 0 -12 q7 -6 0 -13 q-6 -6 1 -12' stroke='%238a9bb0' stroke-width='2.5' fill='none'/%3E%3C/g%3E%3Cg transform='translate(330 60) rotate(4) scale(1)'%3E%3Cg transform='translate(0 0) rotate(0) scale(1)'%3E%3Ccircle cx='0' cy='0' r='9' stroke='%234d7cff' stroke-width='3' fill='none'/%3E%3Ccircle cx='-3' cy='-2' r='1.4' fill='%234d7cff'/%3E%3Ccircle cx='3' cy='-2' r='1.4' fill='%234d7cff'/%3E%3Cpath d='M-4 3 q4 4 8 0' stroke='%234d7cff' stroke-width='2' fill='none'/%3E%3Cpath d='M0 9 V36' stroke='%234d7cff' stroke-width='3' fill='none'/%3E%3Cpath d='M-15 18 L0 15 L15 18' stroke='%234d7cff' stroke-width='3' fill='none'/%3E%3Cpath d='M-5 36 L-9 56 M5 36 L9 56' stroke='%234d7cff' stroke-width='3' fill='none'/%3E%3C/g%3E%3Cg transform='translate(36 2) rotate(0) scale(1)'%3E%3Ccircle cx='0' cy='0' r='9' stroke='%23ff7ac8' stroke-width='3' fill='none'/%3E%3Ccircle cx='-3' cy='-2' r='1.4' fill='%23ff7ac8'/%3E%3Ccircle cx='3' cy='-2' r='1.4' fill='%23ff7ac8'/%3E%3Cpath d='M-4 3 q4 4 8 0' stroke='%23ff7ac8' stroke-width='2' fill='none'/%3E%3Cpath d='M0 9 L-12 36 H12 Z' stroke='%23ff7ac8' stroke-width='3' fill='%23ff7ac8' fill-opacity='.15'/%3E%3Cpath d='M-15 18 L0 15 L15 18' stroke='%23ff7ac8' stroke-width='3' fill='none'/%3E%3Cpath d='M-5 36 L-9 56 M5 36 L9 56' stroke='%23ff7ac8' stroke-width='3' fill='none'/%3E%3C/g%3E%3C/g%3E%3Cg transform='translate(560 95) rotate(10) scale(1)'%3E%3Ccircle cx='0' cy='0' r='20' stroke='%23ff9f2e' stroke-width='3' fill='%23ff9f2e' fill-opacity='.15'/%3E%3Cpath d='M-17 -9 L-15 -29 L-4 -19 M17 -9 L15 -29 L4 -19' stroke='%23ff9f2e' stroke-width='3' fill='none'/%3E%3Ccircle cx='-7' cy='-3' r='2.2' fill='%234a4540'/%3E%3Ccircle cx='7' cy='-3' r='2.2' fill='%234a4540'/%3E%3Cpath d='M-3 4 L3 4 L0 8 Z' stroke='%23ff7ac8' stroke-width='2' fill='%23ff7ac8'/%3E%3Cpath d='M-4 8 q-3 5 -7 3 M4 8 q3 5 7 3' stroke='%234a4540' stroke-width='2' fill='none'/%3E%3Cpath d='M-10 4 L-28 0 M-10 7 L-28 9 M10 4 L28 0 M10 7 L28 9' stroke='%234a4540' stroke-width='1.8' fill='none'/%3E%3C/g%3E%3Cg transform='translate(700 300) rotate(24) scale(1)'%3E%3Cpath d='M0 -42 q16 16 12 52 h-24 q-4 -36 12 -52 z' stroke='%239b6bff' stroke-width='3' fill='%239b6bff' fill-opacity='.12'/%3E%3Ccircle cx='0' cy='-12' r='6' stroke='%234d7cff' stroke-width='3' fill='none'/%3E%3Cpath d='M-12 2 l-11 16 l11 -3 M12 2 l11 16 l-11 -3' stroke='%23ff6b6b' stroke-width='3' fill='none'/%3E%3Cpath d='M-8 12 q2 16 8 24 q6 -8 8 -24' stroke='%23ff9f2e' stroke-width='3' fill='%23f2b705' fill-opacity='.5'/%3E%3C/g%3E%3Cg transform='translate(110 300) rotate(-4) scale(1)'%3E%3Cpath d='M-6 64 L-5 20 M7 64 L6 20 M-12 64 h26' stroke='%23a0643c' stroke-width='3' fill='none'/%3E%3Cpath d='M-6 22 q-26 2 -24 -18 q-6 -22 16 -24 q6 -18 26 -10 q20 -6 24 14 q12 18 -8 30 q-8 12 -34 8 z' stroke='%2336b37e' stroke-width='3' fill='%2336b37e' fill-opacity='.15'/%3E%3Ccircle cx='-12' cy='-6' r='3.5' fill='%23ff6b6b'/%3E%3Ccircle cx='8' cy='-14' r='3.5' fill='%23ff6b6b'/%3E%3Ccircle cx='12' cy='6' r='3.5' fill='%23ff6b6b'/%3E%3Ccircle cx='-4' cy='10' r='3.5' fill='%23ff6b6b'/%3E%3C/g%3E%3Cg transform='translate(400 270) rotate(-8) scale(1)'%3E%3Cpath d='M-30 0 q20 -22 46 0 q-26 22 -46 0 z' stroke='%231fa595' stroke-width='3' fill='%231fa595' fill-opacity='.15'/%3E%3Cpath d='M16 0 l15 -13 v26 z' stroke='%231fa595' stroke-width='3' fill='none'/%3E%3Ccircle cx='-19' cy='-3' r='2.2' fill='%234a4540'/%3E%3Cpath d='M-6 -8 q4 8 0 16' stroke='%231fa595' stroke-width='2' fill='none'/%3E%3Ccircle cx='-40' cy='-14' r='3' stroke='%234d7cff' stroke-width='2' fill='none'/%3E%3Ccircle cx='-46' cy='-26' r='4.5' stroke='%234d7cff' stroke-width='2' fill='none'/%3E%3Ccircle cx='-41' cy='-40' r='2.5' stroke='%234d7cff' stroke-width='2' fill='none'/%3E%3C/g%3E%3Cg transform='translate(250 470) rotate(8) scale(1)'%3E%3Cpath d='M0 -2 q-32 -34 -28 -6 q2 14 28 6 z M0 2 q-24 22 -18 26 q10 4 18 -24 z' stroke='%23ff7ac8' stroke-width='3' fill='%23ff7ac8' fill-opacity='.2'/%3E%3Cpath d='M0 -2 q32 -34 28 -6 q-2 14 -28 6 z M0 2 q24 22 18 26 q-10 4 -18 -24 z' stroke='%239b6bff' stroke-width='3' fill='%239b6bff' fill-opacity='.2'/%3E%3Cpath d='M0 -14 V18' stroke='%234a4540' stroke-width='3' fill='none'/%3E%3Cpath d='M0 -14 q-6 -12 -12 -14 M0 -14 q6 -12 12 -14' stroke='%234a4540' stroke-width='2' fill='none'/%3E%3Ccircle cx='-12' cy='-28' r='2' fill='%234a4540'/%3E%3Ccircle cx='12' cy='-28' r='2' fill='%234a4540'/%3E%3C/g%3E%3Cg transform='translate(560 470) rotate(-3) scale(1)'%3E%3Cpath d='M-38 10 v-14 h12 l11 -15 h30 l11 15 h12 v14 z' stroke='%234d7cff' stroke-width='3' fill='%234d7cff' fill-opacity='.15'/%3E%3Cpath d='M-12 -17 v13 M6 -18 v14' stroke='%234d7cff' stroke-width='2' fill='none'/%3E%3Ccircle cx='-21' cy='12' r='7.5' stroke='%234a4540' stroke-width='3' fill='%23ffffff'/%3E%3Ccircle cx='23' cy='12' r='7.5' stroke='%234a4540' stroke-width='3' fill='%23ffffff'/%3E%3Ccircle cx='-21' cy='12' r='2' fill='%234a4540'/%3E%3Ccircle cx='23' cy='12' r='2' fill='%234a4540'/%3E%3C/g%3E%3Cg transform='translate(80 560) rotate(6) scale(1)'%3E%3Cellipse cx='-17' cy='0' rx='11' ry='14' stroke='%23ff6b6b' stroke-width='3' fill='%23ff6b6b' fill-opacity='.2'/%3E%3Cellipse cx='0' cy='-14' rx='11' ry='14' stroke='%234d7cff' stroke-width='3' fill='%234d7cff' fill-opacity='.2'/%3E%3Cellipse cx='17' cy='2' rx='11' ry='14' stroke='%23f2b705' stroke-width='3' fill='%23f2b705' fill-opacity='.25'/%3E%3Cpath d='M-17 14 q-4 20 2 46 M0 0 q4 26 2 60 M17 16 q-8 20 -12 44' stroke='%234a4540' stroke-width='1.6' fill='none'/%3E%3C/g%3E%3Cg transform='translate(420 650) rotate(-5) scale(1)'%3E%3Cpath d='M-32 0 h64 l-11 15 h-42 z' stroke='%23a0643c' stroke-width='3' fill='%23a0643c' fill-opacity='.15'/%3E%3Cpath d='M0 0 V-46' stroke='%23a0643c' stroke-width='3' fill='none'/%3E%3Cpath d='M3 -44 L28 -6 H3 z' stroke='%23ff6b6b' stroke-width='3' fill='%23ff6b6b' fill-opacity='.15'/%3E%3Cpath d='M-40 24 q8 -7 16 0 t16 0 t16 0 t16 0 t16 0' stroke='%234d7cff' stroke-width='2.5' fill='none'/%3E%3C/g%3E%3Cg transform='translate(660 650) rotate(4) scale(1)'%3E%3Ccircle cx='0' cy='0' r='17' stroke='%239b6bff' stroke-width='3' fill='%239b6bff' fill-opacity='.15'/%3E%3Cpath d='M0 0 q6 -2 4 6 q-4 8 -11 2 q-8 -8 0 -16 q12 -10 21 4' stroke='%239b6bff' stroke-width='2.5' fill='none'/%3E%3Cpath d='M-26 17 H24 q12 0 12 -10 q-2 -8 -8 -8' stroke='%2336b37e' stroke-width='3' fill='none'/%3E%3Cpath d='M30 0 l-3 -16 M34 2 l5 -14' stroke='%2336b37e' stroke-width='2' fill='none'/%3E%3Ccircle cx='27' cy='-17' r='2.2' fill='%2336b37e'/%3E%3Ccircle cx='39' cy='-13' r='2.2' fill='%2336b37e'/%3E%3C/g%3E%3Cg transform='translate(230 200) rotate(0) scale(1)'%3E%3Cpath d='M0 0 q8 -9 15 0 q7 -9 15 0 M38 -16 q6 -7 12 0 q6 -7 12 0' stroke='%234a4540' stroke-width='2.5' fill='none'/%3E%3C/g%3E%3Cg transform='translate(170 700) rotate(-10) scale(1)'%3E%3Cpath d='M0 0 l24 -14 l-18 22 l26 -16 l-20 24 l28 -18 l-18 22 l24 -14' stroke='%23f2b705' stroke-width='3.5' fill='none'/%3E%3C/g%3E%3Cg transform='translate(640 190) rotate(0) scale(.9)'%3E%3Cpath d='M0 0 c10 -18 26 6 12 14 c-14 8 -26 -14 -6 -22 c22 -8 34 16 14 26 c-20 8 -34 -12 -14 -24' stroke='%2336b37e' stroke-width='3' fill='none'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  --texture-blend: normal;
+  --scrollbar: #4a4540 #ebe4d4;
+  --panel: #ffffff;
+  --panel-2: #fff6dc;
+  --line: #2d2a26;
+  --text: #2d2a26;
+  --muted: #5f5850;
+  --heading: var(--text);
+  --font-heading: "Chalkboard SE", "Segoe Print", "Comic Sans MS", "Comic Neue", cursive;
+  --gold: #ff6b6b;
+  --gold-2: #c23434;
+  --green: #138a72;
+  --red: #d93636;
+  --pointers: #b8580a;
+  --good: #11775f;
+  --bad: #c22e2e;
+  --warn: #8f5a00;
+  --current-bg: #ffe3e0;
+  --current-ring: rgba(45, 42, 38, .9);
+  --current-glow: transparent;
+  --winner-bg: #d8f5ea;
+  --track: #efe6d2;
+  --field: #ffffff;
+  --badge-fg: #2d2a26;
+  --badge-bg: #d9ecff;
+  --log-latest: #fff6dc;
+  --backdrop: rgba(45, 42, 38, .4);
+  --toast-bg: #2d2a26;
+  --toast-fg: #fffdf7;
+  --shadow: rgba(45, 42, 38, .25);
+  --button-shadow: transparent;
+  --primary-bg: #ffd23f;
+  --primary-hover: #ffdc66;
+  --primary-fg: #2d2a26;
+  --primary-border: #2d2a26;
+  --primary-edge: #2d2a26;
+  --bank-bg: #7ee0b8;
+  --bank-hover: #94e8c6;
+  --bank-fg: #2d2a26;
+  --bank-border: #2d2a26;
+  --bank-edge: #2d2a26;
+  --frame-shadow: rgba(45, 42, 38, .3);
+  --dev-fg: #5a2db8;          /* dev controls: purple crayon */
+  --dev-bg: #f6f0ff;
+  --dev-border: #7c4ddb;
+}
+/* A child's sketchpad: things look drawn and stuck on by hand. Panels, cards and buttons have
+   wobbly corners (uneven radii), an ink outline with a hard offset shadow like cut-out paper, and
+   a faint second pencil line (::after) as if traced twice. A few are tilted a little. The main
+   buttons and the current player are filled with crayon hatching, and headings get a squiggly
+   underline. (On phones the scoreboard has no box of its own, so it's left out there.) */
+html[data-theme="doodle"] { --wobble: 22px 9px 26px 8px / 9px 24px 8px 22px; --wobble-sm: 16px 6px 14px 5px / 6px 14px 5px 16px; }
+html[data-theme="doodle"] .status, html[data-theme="doodle"] .kept, html[data-theme="doodle"] .log-panel,
+html[data-theme="doodle"] .dialog, html[data-theme="doodle"] .table-wrap {
+  border-radius: var(--wobble);
+}
+html[data-theme="doodle"] .stat, html[data-theme="doodle"] .player, html[data-theme="doodle"] .btn,
+html[data-theme="doodle"] .dev-rig, html[data-theme="doodle"] .segmented {
+  border-radius: var(--wobble-sm);
+}
+html[data-theme="doodle"] .status, html[data-theme="doodle"] .stat, html[data-theme="doodle"] .kept,
+html[data-theme="doodle"] .player, html[data-theme="doodle"] .log-panel {
+  position: relative;
+  border-width: 2px;
+  box-shadow: 3px 3px 0 var(--line);
+}
+/* The second pencil line: a faint copy of the outline, slightly off and turned. */
+html[data-theme="doodle"] .status::after, html[data-theme="doodle"] .stat::after, html[data-theme="doodle"] .kept::after,
+html[data-theme="doodle"] .player::after, html[data-theme="doodle"] .btn.big::after {
+  content: "";
+  position: absolute;
+  inset: -4px -3px -3px -4px;
+  border: 1.5px solid rgba(45, 42, 38, .3);
+  border-radius: 6px 18px 7px 15px / 6px 14px 5px 16px;
+  transform: rotate(-.6deg);
+  pointer-events: none;
+}
+html[data-theme="doodle"] .player { border-color: var(--line); }
+html[data-theme="doodle"] .player:nth-child(odd) { transform: rotate(-.7deg); }
+html[data-theme="doodle"] .player:nth-child(even) { transform: rotate(.6deg); }
+html[data-theme="doodle"] .player.current {
+  box-shadow: 3px 3px 0 var(--line);
+  background: repeating-linear-gradient(-55deg, rgba(255, 107, 107, .2) 0 3px, transparent 3px 8px), #fff3f1;
+}
+/* Players waiting their turn: plain white paper. */
+html[data-theme="doodle"] .player:not(.current):not(.winner) { background: #fffdf8; }
+/* The progress bars are drawn on: a darker track with an ink outline, so the red fill stands out
+   on the red-hatched card of the player whose turn it is. */
+html[data-theme="doodle"] .bar { background: #d6c9b0; box-shadow: inset 0 0 0 1px rgba(45, 42, 38, .55); }
+/* Turns and busts under each name, a little bolder so they read on the hatching. */
+html[data-theme="doodle"] .player-notes { color: var(--text); font-weight: 600; }
+html[data-theme="doodle"] .status { transform: rotate(-.4deg); padding: 7px 11px; }   /* (its 1px thicker outline) */
+html[data-theme="doodle"] .stat:nth-child(1) { transform: rotate(-1.4deg); }
+html[data-theme="doodle"] .stat:nth-child(3) { transform: rotate(.8deg); }
+html[data-theme="doodle"] .stat.total {
+  transform: rotate(1.6deg);
+  background: repeating-linear-gradient(-55deg, rgba(54, 192, 138, .16) 0 3px, transparent 3px 8px), #ffffff;
+}
+html[data-theme="doodle"] .kept { transform: rotate(.25deg); }
+/* (The same size as every other theme's popup, so switching themes in Settings doesn't make it
+   jump: its 1px thicker outline comes out of the padding, and the loops below fit in the top margin.) */
+html[data-theme="doodle"] .dialog { border-width: 2px; box-shadow: 6px 6px 0 var(--line); padding: 21px 23px 0; font-weight: 600; }
+html[data-theme="doodle"] .dialog-actions { margin: 8px -23px 0; padding: 12px 23px 20px; }
+/* Words that were already bold are marked with a yellow highlighter, like a kid marking what matters. */
+html[data-theme="doodle"] .dialog strong {
+  font-weight: 800;
+  padding: 0 .15em;
+  margin: 0 -.05em;
+  border-radius: 3px 8px 4px 7px;
+  background: linear-gradient(100deg, transparent .2em, rgba(255, 210, 63, .7) .35em, rgba(255, 210, 63, .55) calc(100% - .3em), transparent calc(100% - .1em)) 0 60% / 100% 62% no-repeat;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+/* Popups are notepad pages: a row of wire loops along the top, drawn in the space above the
+   heading that every popup already has, so it takes no room of its own. */
+html[data-theme="doodle"] .dialog::before {
+  content: "";
+  position: absolute;
+  left: 14px; right: 14px; top: 1px;
+  height: 18px;
+  background: var(--rings) center top / 21px 18px repeat-x;
+  pointer-events: none;
+}
+html[data-theme="doodle"] .btn { border-width: 2px; border-color: var(--line); }
+/* Its buttons' outline is 1px thicker, so their padding is 1px less: every button stays the same
+   size as in the other themes, and nothing shifts when you switch. */
+html[data-theme="doodle"] .btn { padding: 9px 15px; }
+html[data-theme="doodle"] .btn.small { padding: 7px 11px; }
+html[data-theme="doodle"] .btn.big { padding: 13px 21px; }
+html[data-theme="doodle"] .topbar .topnav .btn { padding: 10px 13px; }
+html[data-theme="doodle"] .btn.big { position: relative; font-family: var(--font-heading); font-size: 1.12rem; line-height: 1.05rem; }   /* bigger handwriting, same height */
+html[data-theme="doodle"] .btn.primary {
+  background: repeating-linear-gradient(-55deg, rgba(255, 255, 255, .38) 0 2px, transparent 2px 7px), #ffd23f;
+  box-shadow: 3px 3px 0 var(--line);
+  transform: rotate(-1deg);
+}
+html[data-theme="doodle"] .btn.bank {
+  background: repeating-linear-gradient(-55deg, rgba(255, 255, 255, .38) 0 2px, transparent 2px 7px), #7ee0b8;
+  box-shadow: 3px 3px 0 var(--line);
+  transform: rotate(.9deg);
+}
+html[data-theme="doodle"] .btn.primary:hover:not(:disabled) { background: repeating-linear-gradient(-55deg, rgba(255, 255, 255, .38) 0 2px, transparent 2px 7px), #ffdc66; }
+html[data-theme="doodle"] .btn.bank:hover:not(:disabled) { background: repeating-linear-gradient(-55deg, rgba(255, 255, 255, .38) 0 2px, transparent 2px 7px), #94e8c6; }
+html[data-theme="doodle"] .btn.primary:active:not(:disabled) { transform: rotate(-1deg) translate(2px, 2px); box-shadow: 1px 1px 0 var(--line); }
+html[data-theme="doodle"] .btn.bank:active:not(:disabled) { transform: rotate(.9deg) translate(2px, 2px); box-shadow: 1px 1px 0 var(--line); }
+/* Like the buttons, the boxes' 1px thicker outlines come out of their padding, so the game is the
+   same height in Doodle as in every other theme: switching doesn't shift anything, and a window
+   that fits the game in one theme fits it in all of them. */
+html[data-theme="doodle"] .stat { padding: 5px 13px; }
+html[data-theme="doodle"] .table-wrap { padding: 12px; }
+html[data-theme="doodle"] .dev-rig { padding: 5px 7px; }
+@media (max-width: 760px) {
+  html[data-theme="doodle"] .stat { padding: 3px 7px; }
+  html[data-theme="doodle"] .table-wrap { padding: 8px; }
+  html[data-theme="doodle"] .dev-rig { padding: 4px 5px; }
+}
+/* Dev controls are drawn in purple instead of ink, so they're plainly not part of the game, but
+   kept clean and plain so they're easy to read: a pale purple fill, a purple outline and shadow. */
+html[data-theme="doodle"] .dev-rig {
+  background: var(--dev-bg);
+  border: 2px solid var(--dev-border);
+  box-shadow: 2px 2px 0 rgba(124, 77, 219, .35);
+  color: var(--dev-fg);
+  font-weight: 600;
+}
+html[data-theme="doodle"] .dev-rig:hover:not(:disabled) { border-color: #6236c9; background: #ede2ff; }
+html[data-theme="doodle"] .dev-face { border: 2px solid var(--dev-border); border-radius: var(--wobble-sm); background: #fbf8ff; }
+html[data-theme="doodle"] .dev-face:hover { border-color: #6236c9; }
+html[data-theme="doodle"] .dev-pick-label { font-weight: 700; }
+html[data-theme="doodle"] .dev-pill { border-width: 2px; border-radius: var(--wobble-sm); }
+html[data-theme="doodle"] .table-wrap { border: 2px solid var(--line); box-shadow: 5px 5px 0 var(--line); }
+html[data-theme="doodle"] .topbar { border-bottom-width: 2px; margin-bottom: -1px; }   /* (the thicker line doesn't push the game down) */
+/* The bar is cardboard brown: the title is cream, the buttons are white paper stickers so the
+   crayon icons show, and the menu that drops from it is a white sheet of paper. */
+html[data-theme="doodle"] .brand h1 { color: #fff8ea; text-shadow: 1px 1px 0 rgba(45, 42, 38, .45); }
+html[data-theme="doodle"] .topbar .icon-btn { background: #fffdf8; box-shadow: 2px 2px 0 var(--line); }
+html[data-theme="doodle"] .topbar .icon-btn:hover:not(:disabled) { background: #fff6dc; }
+html[data-theme="doodle"] .topbar .topnav .btn { color: #fff8ea; }   /* the menu is the bar's brown, so cream handwriting */
+html[data-theme="doodle"] .topbar .topnav .btn:hover:not(:disabled),
+html[data-theme="doodle"] .topbar .topnav .btn:focus-visible { background: rgba(255, 248, 234, .16); }
+html[data-theme="doodle"] .topnav .menu-sep { border-top-color: rgba(255, 248, 234, .35); }
+/* A single crayon smiley drawn next to the title. */
+html[data-theme="doodle"] .brand h1::after {
+  content: "";
+  display: inline-block;
+  width: 1.05em; height: 1.05em;
+  margin-left: .3em;
+  vertical-align: -.18em;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 4 C30 3 37 11 36 21 C35 31 27 37 19 36 C10 35 3 28 4 19 C5 10 11 5 21 5' fill='%23ffe066' stroke='%23fff3c4' stroke-width='2.6'/%3E%3Cpath d='M14 15 v3 M26 15 v3' stroke='%232d2a26' stroke-width='3'/%3E%3Cpath d='M12 23 q8 9 16 0' stroke='%232d2a26' stroke-width='2.6'/%3E%3Cpath d='M9 22 h3 M28 22 h3' stroke='%23ff8a8a' stroke-width='2.4'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+  transform: rotate(-8deg);
+}
+/* A spiral binding along the top edge, as on a sketchpad. */
+html[data-theme="doodle"] .topbar::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; top: 100%;
+  height: 14px;
+  margin-top: -8px;
+  background: var(--rings) 6px 0 / 26px 22px repeat-x;
+  pointer-events: none;
+  z-index: 3;
+}
+/* While the menu is open, the binding leaves a gap exactly where the menu hangs, so no loop shows
+   above or behind it. (The menu has a fixed width here so the gap can match it; it sits 12px in
+   from the right, like the menu at every size.) */
+html[data-theme="doodle"] .topnav { width: 230px; }
+html[data-theme="doodle"] .topbar .topnav .btn { font-family: var(--font-heading); font-size: 1.05rem; }   /* handwritten, like the headings */
+/* Kid-drawn crayon icons in the title bar and the menu: the usual icons are hidden and a drawing
+   takes their place (::before), with the same states (volume level, menu open or closed). The
+   title bar's are on white paper stickers; the menu's are drawn for its brown, in cream and
+   bright crayon. */
+/* (!important: the open menu's own rule shows its close icon more specifically than this.) */
+html[data-theme="doodle"] .icon-btn svg,
+html[data-theme="doodle"] .topnav .mi { display: none !important; }
+html[data-theme="doodle"] .icon-btn::before,
+html[data-theme="doodle"] .topnav .btn::before {
+  content: "";
+  display: block;
+  flex: none;
+  width: 24px; height: 24px;
+  background: var(--kid-icon) center / contain no-repeat;
+}
+html[data-theme="doodle"] .topnav .btn::before { width: 24px; height: 24px; }   /* drawn right on the brown: cream outlines, bright crayon */
+html[data-theme="doodle"] .icon-btn::before { width: 20px; height: 20px; }   /* the usual icon size, so the buttons don't change size */
+html[data-theme="doodle"] .volume-btn[data-level="3"] { --kid-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 9.2 L8 9 L13 4.6 L13.4 19.6 L8.2 15.2 L3.3 15 Z' stroke='%232d2a26' stroke-width='2' fill='%23ffd23f'/%3E%3Cpath d='M16 9.4 q2.4 2.6 0 5.4' stroke='%234d7cff' stroke-width='2.4' fill='none'/%3E%3Cpath d='M18.6 6.6 q4.6 5.4 0 11' stroke='%234d7cff' stroke-width='2.4' fill='none'/%3E%3C/g%3E%3C/svg%3E"); }
+html[data-theme="doodle"] .volume-btn[data-level="2"] { --kid-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 9.2 L8 9 L13 4.6 L13.4 19.6 L8.2 15.2 L3.3 15 Z' stroke='%232d2a26' stroke-width='2' fill='%23ffd23f'/%3E%3Cpath d='M16 9.4 q2.4 2.6 0 5.4' stroke='%234d7cff' stroke-width='2.4' fill='none'/%3E%3C/g%3E%3C/svg%3E"); }
+html[data-theme="doodle"] .volume-btn[data-level="1"] { --kid-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 9.2 L8 9 L13 4.6 L13.4 19.6 L8.2 15.2 L3.3 15 Z' stroke='%232d2a26' stroke-width='2' fill='%23ffd23f'/%3E%3C/g%3E%3C/svg%3E"); }
+html[data-theme="doodle"] .volume-btn[data-level="0"] { --kid-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 9.2 L8 9 L13 4.6 L13.4 19.6 L8.2 15.2 L3.3 15 Z' stroke='%232d2a26' stroke-width='2' fill='%23ffd23f'/%3E%3Cpath d='M16.2 9 l5 6 M21.4 9.2 l-5.4 5.6' stroke='%23ff5a5a' stroke-width='2.6' fill='none'/%3E%3C/g%3E%3C/svg%3E"); }
+html[data-theme="doodle"] .menu-toggle { --kid-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6.6 q8 -1.4 16 .2' stroke='%23ff5a5a' stroke-width='2.8' fill='none'/%3E%3Cpath d='M4.4 12.2 q8 1 15.4 -.4' stroke='%23ffd23f' stroke-width='2.8' fill='none'/%3E%3Cpath d='M4 17.6 q8 -1 16 .4' stroke='%234d7cff' stroke-width='2.8' fill='none'/%3E%3C/g%3E%3C/svg%3E"); }
+html[data-theme="doodle"] .topbar.menu-open .menu-toggle { --kid-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 5.2 q7 6 13 13.6 M18.6 5.4 q-6 6.6 -13.2 13' stroke='%23ff5a5a' stroke-width='2.8' fill='none'/%3E%3C/g%3E%3C/svg%3E"); }
+html[data-theme="doodle"] #btn-new { --kid-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4.2 q.6 8 -.2 15.6 M4.4 12.2 q8 -.8 15.2 .2' stroke='%238ff0b8' stroke-width='3' fill='none'/%3E%3C/g%3E%3C/svg%3E"); }
+html[data-theme="doodle"] #btn-log { --kid-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.6 3.6 L18.4 4 L18 20.4 L5.2 20 Z' stroke='%23fff8ea' stroke-width='1.9' fill='%23fff8ea' fill-opacity='.12'/%3E%3Cpath d='M8.2 8.4 h7.4 M8.2 11.8 h6.4 M8.2 15.2 h7' stroke='%23a9c8ff' stroke-width='1.9' fill='none'/%3E%3C/g%3E%3C/svg%3E"); }
+html[data-theme="doodle"] #btn-scoring { --kid-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5 L20.2 5.4 L19.8 19.4 L3.8 19 Z' stroke='%23fff8ea' stroke-width='1.9' fill='%23fff8ea' fill-opacity='.12'/%3E%3Cpath d='M4 10 h16 M4 14.6 h16 M11 5.2 v14' stroke='%23ffc95c' stroke-width='1.9' fill='none'/%3E%3C/g%3E%3C/svg%3E"); }
+html[data-theme="doodle"] #btn-records { --kid-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7.4 4 h9.2 v5 q0 5 -4.6 5.4 q-4.6 -.4 -4.6 -5.4 z' stroke='%23fff8ea' stroke-width='1.8' fill='%23ffd23f'/%3E%3Cpath d='M7.4 6 q-4 0 -3 3.4 q1 2.4 3.6 2.2 M16.6 6 q4 0 3 3.4 q-1 2.4 -3.6 2.2' stroke='%23ffd23f' stroke-width='1.8' fill='none'/%3E%3Cpath d='M12 14.6 v3.4 M8 20 h8' stroke='%23fff8ea' stroke-width='2.2' fill='none'/%3E%3C/g%3E%3C/svg%3E"); }
+html[data-theme="doodle"] #btn-rules { --kid-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 6.4 q-4 -2.4 -8.4 -1.4 v13.4 q4.4 -1 8.4 1.4 q4 -2.4 8.4 -1.4 V5 q-4.4 -1 -8.4 1.4 z' stroke='%23fff8ea' stroke-width='1.9' fill='%23fff8ea' fill-opacity='.12'/%3E%3Cpath d='M12 6.6 v12.6' stroke='%23fff8ea' stroke-width='1.6' fill='none'/%3E%3Cpath d='M6 9 h3.6 M6 12 h3.6 M14.4 9 h3.6 M14.4 12 h3.6' stroke='%23ffb3e0' stroke-width='1.8' fill='none'/%3E%3C/g%3E%3C/svg%3E"); }
+html[data-theme="doodle"] #btn-settings { --kid-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='6.4' stroke='%23cdb6ff' stroke-width='2' fill='%23cdb6ff' fill-opacity='.3'/%3E%3Cpath d='M18.6 12.5 L21.6 12.7 M16.3 17.0 L18.3 19.2 M11.5 18.6 L11.3 21.6 M7.0 16.3 L4.8 18.3 M5.4 11.5 L2.4 11.3 M7.7 7.0 L5.7 4.8 M12.5 5.4 L12.7 2.4 M17.0 7.7 L19.2 5.7' stroke='%23cdb6ff' stroke-width='2.8' fill='none'/%3E%3Ccircle cx='12' cy='12' r='2.2' stroke='%23fff8ea' stroke-width='1.8'/%3E%3C/g%3E%3C/svg%3E"); }
+html[data-theme="doodle"] #btn-dev { --kid-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8.4 7 L3.6 12.2 L8.6 17 M15.6 7 L20.4 12 L15.4 17.2' stroke='%23cdb6ff' stroke-width='2.6' fill='none'/%3E%3Cpath d='M13.4 5.4 L10.6 18.6' stroke='%23ffb35c' stroke-width='2.2' fill='none'/%3E%3C/g%3E%3C/svg%3E"); }
+
+html[data-theme="doodle"] .topbar.menu-open::after {
+  -webkit-mask-image: linear-gradient(90deg,
+    #000 calc(100% - 242px - env(safe-area-inset-right, 0px)), transparent calc(100% - 242px - env(safe-area-inset-right, 0px)),
+    transparent calc(100% - 12px - env(safe-area-inset-right, 0px)), #000 calc(100% - 12px - env(safe-area-inset-right, 0px)));
+  mask-image: linear-gradient(90deg,
+    #000 calc(100% - 242px - env(safe-area-inset-right, 0px)), transparent calc(100% - 242px - env(safe-area-inset-right, 0px)),
+    transparent calc(100% - 12px - env(safe-area-inset-right, 0px)), #000 calc(100% - 12px - env(safe-area-inset-right, 0px)));
+}
+/* Headings in panels and popups are underlined with a crayon squiggle. */
+html[data-theme="doodle"] .panel h2, html[data-theme="doodle"] .dialog h2 {
+  padding-bottom: 7px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='10' viewBox='0 0 120 10'%3E%3Cpath d='M2 6 q6 -6 12 0 t12 0 t12 0 t12 0 t12 0 t12 0 t12 0 t12 0 t12 0 t12 0' fill='none' stroke='%23ff6b6b' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E") left bottom / 120px 10px repeat-x;   /* a running squiggle, as wide as the heading */
+}
+/* Text that sits right on the page gets a halo of the paper colour, so a doodle passing behind
+   never cuts through the letters. */
+html[data-theme="doodle"] .keys, html[data-theme="doodle"] .hint, html[data-theme="doodle"] .op,
+html[data-theme="doodle"] .dev-pick-label, html[data-theme="doodle"] .dev-every {
+  text-shadow: 0 0 2px var(--bg), 0 0 4px var(--bg), 0 0 6px var(--bg), 0 0 8px var(--bg);
+}
+/* The menu's hard shadow: the usual offset one, plus a strip up its right side, so the shadow
+   meets the title bar instead of starting 4px below it and letting a sliver of page show through. */
+html[data-theme="doodle"] .topnav { border-width: 2px; border-top-width: 0; box-shadow: 4px 0 0 var(--line), 4px 4px 0 var(--line); }
+html[data-theme="doodle"] .dialog h2 { display: inline-block; margin-bottom: 7px; }   /* + its 7px squiggle = the usual 14px gap */
+html[data-theme="doodle"] .panel h2 { margin-bottom: calc(.6em - 7px); }   /* the same for the panels: the squiggle sits in the usual gap */
+html[data-theme="doodle"] .log-panel { padding: 15px; }   /* (its 1px thicker outline) */
+@media (min-width: 761px) {
+  html[data-theme="doodle"] .scores-panel { border-width: 2px; border-radius: var(--wobble); box-shadow: 3px 3px 0 var(--line); padding: 15px; }
+  /* (Phones hide the scoreboard's heading.) The log panel is a flex column, which would stretch its
+     heading, and so the squiggle, across the whole panel: keep it the width of the words. */
+  html[data-theme="doodle"] .panel h2 { display: inline-block; align-self: flex-start; }
+}
 /* ---------------------------------------------------------------- top bar */
 
 .topbar {
@@ -115,7 +768,7 @@ body::before {
   pointer-events: none;
 }
 .brand { display: flex; align-items: center; gap: 10px; }
-.brand h1 { margin: 0; font-size: 1.5rem; color: var(--gold-2); }
+.brand h1 { margin: 0; font-size: 1.5rem; color: var(--heading); }
 .brand-die {
   width: 26px; height: 26px; border-radius: 6px;
   background:
@@ -128,12 +781,25 @@ body::before {
 }
 /* The header has two controls: the volume button and the menu, which drops down at every size. */
 .topbar { position: relative; z-index: 20; flex-wrap: nowrap; }
+/* The menu slides down from behind the bar: a cover in the bar's colour sits over the menu while it
+   moves (it starts 10px up), so neither it nor its shadow ever shows on top of the bar. The title
+   and buttons sit above the cover. */
+.topbar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: var(--bar);
+  pointer-events: none;
+}
+.topbar .brand, .topbar .icon-btn { position: relative; z-index: 3; }
 .top-actions { display: flex; align-items: center; gap: 4px; }
 .menu-toggle .icon-close { display: none; }
 .topbar.menu-open .menu-toggle .icon-menu { display: none; }
 .topbar.menu-open .menu-toggle .icon-close { display: block; }
 .topnav {
   position: absolute;
+  z-index: 1;                /* under the bar's cover (below), so it slides out from behind the bar */
   top: 100%;
   right: calc(12px + env(safe-area-inset-right, 0px));
   min-width: 220px;
@@ -141,11 +807,11 @@ body::before {
   flex-direction: column;
   gap: 2px;
   padding: 6px;
-  background: var(--panel);
+  background: var(--bar);    /* a sheet hanging from the top bar, so it's the bar's colour */
   border: 1px solid var(--line);
   border-top: 0;
   border-radius: 0 0 12px 12px;
-  box-shadow: 0 12px 24px rgba(0, 0, 0, .5);
+  box-shadow: 0 12px 24px var(--shadow);
   opacity: 0;
   visibility: hidden;
   transform: translateY(-10px);
@@ -170,7 +836,12 @@ body::before {
   border-color: transparent;
 }
 .topbar .topnav .btn[hidden] { display: none; }
-.topbar .topnav .btn:hover:not(:disabled), .topbar .topnav .btn:focus-visible { background: var(--panel-2); border-color: transparent; }
+.topbar .topnav .btn:hover:not(:disabled), .topbar .topnav .btn:focus-visible {
+  background: var(--panel-2);
+  /* A tint of the text colour shows on any theme's bar (where supported). */
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+  border-color: transparent;
+}
 .topnav .mi { width: 18px; height: 18px; flex: none; color: var(--muted); }
 .topnav .dev-btn .mi { color: inherit; }
 .menu-sep { border: 0; border-top: 1px solid var(--line); margin: 4px 8px; }
@@ -204,19 +875,19 @@ body::before {
 .btn.big { padding: 14px 22px; font-size: 1.05rem; min-width: 170px; }
 .btn.ghost { background: transparent; }
 .btn.primary {
-  background: linear-gradient(#f3c862, #d9a136);
-  color: #2a1d08;
-  border-color: #b9862a;
-  box-shadow: 0 3px 0 #8f6519, 0 6px 14px rgba(0, 0, 0, .35);
+  background: var(--primary-bg);
+  color: var(--primary-fg);
+  border-color: var(--primary-border);
+  box-shadow: 0 3px 0 var(--primary-edge), 0 6px 14px var(--button-shadow);
 }
-.btn.primary:hover:not(:disabled) { background: linear-gradient(#f8d47a, #e2ab40); border-color: #8f6519; }
+.btn.primary:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-edge); }
 .btn.bank {
-  background: linear-gradient(#4cc27b, #2f9658);
-  color: #06210f;
-  border-color: #2a7f4b;
-  box-shadow: 0 3px 0 #1d5f37, 0 6px 14px rgba(0, 0, 0, .35);
+  background: var(--bank-bg);
+  color: var(--bank-fg);
+  border-color: var(--bank-border);
+  box-shadow: 0 3px 0 var(--bank-edge), 0 6px 14px var(--button-shadow);
 }
-.btn.bank:hover:not(:disabled) { background: linear-gradient(#5bd189, #36a462); border-color: #1d5f37; }
+.btn.bank:hover:not(:disabled) { background: var(--bank-hover); border-color: var(--bank-edge); }
 .icon-btn { display: inline-flex; align-items: center; justify-content: center; padding: 6px 8px; }
 .icon-btn svg { width: 20px; height: 20px; display: block; }
 .btn.danger { color: var(--red); border-color: rgba(224, 82, 74, .5); }
@@ -257,25 +928,25 @@ body::before {
   border: 1px solid transparent;
   transition: border-color .2s, background .2s;
 }
-.player.current { border-color: var(--gold); background: #33281e; box-shadow: 0 0 0 1px rgba(232, 181, 74, .25), 0 0 18px rgba(232, 181, 74, .12); }
-.player.winner { border-color: var(--green); background: #1f3326; }
+.player.current { border-color: var(--gold); background: var(--current-bg); box-shadow: 0 0 0 1px var(--current-ring), 0 0 18px var(--current-glow); }
+.player.winner { border-color: var(--green); background: var(--winner-bg); }
 .player-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .player-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .player.current .player-name::before { content: "\25B6"; color: var(--gold); font-size: .7em; margin-right: 6px; vertical-align: 2px; }
 .player.winner .player-name::before { content: "\2605"; color: var(--gold-2); margin-right: 6px; }
-.player-score { font: 700 1.25rem/1 Georgia, serif; font-variant-numeric: tabular-nums; }
+.player-score { font: 700 1.25rem/1 var(--font-heading); font-variant-numeric: tabular-nums; }
 .player.leader .player-score { color: var(--gold-2); }
 .player-notes { font-size: .75rem; color: var(--muted); margin-top: 5px; }
-.bar { height: 6px; background: #1a1511; border-radius: 3px; overflow: hidden; margin-top: 8px; }
-.bar-fill { height: 100%; background: linear-gradient(90deg, #b9862a, var(--gold-2)); border-radius: 3px; transition: width .6s ease; }
+.bar { height: 6px; background: var(--track); border-radius: 3px; overflow: hidden; margin-top: 8px; }
+.bar-fill { height: 100%; background: linear-gradient(90deg, var(--gold), var(--gold-2)); border-radius: 3px; transition: width .6s ease; }
 .player.winner .bar-fill { background: linear-gradient(90deg, #2f9658, #6be39a); }
 
 .badge {
   display: inline-block;
   font: 700 .62rem/1 system-ui, sans-serif;
   letter-spacing: .06em;
-  color: #c9d7ff;
-  background: #2b3553;
+  color: var(--badge-fg);
+  background: var(--badge-bg);
   border-radius: 4px;
   padding: 3px 5px;
   margin-left: 6px;
@@ -294,20 +965,20 @@ body::before {
 .play { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 
 .status {
-  /* Always at least one full line tall (two on phones, see the media query) so a
-     shorter message doesn't pull the dice up and a longer one push them down. */
-  min-height: calc(1.3em + 18px);
+  /* Always room for two lines, at every size, so the message changing (and a long one wrapping:
+     a narrow window, a long name, Starlight's wide monospace) never moves the table up or down. */
+  min-height: calc(2.6em + 18px);
   display: flex;
   align-items: center;
   justify-content: center;
-  font: 600 1.15rem/1.3 Georgia, serif;
+  font: 600 1.15rem/1.3 var(--font-heading);
   text-align: center;
   padding: 8px 12px;
   border-radius: 10px;
   background: var(--panel);
   border: 1px solid var(--line);
 }
-.status.bad { color: #ffb3ac; border-color: rgba(224, 82, 74, .5); }
+.status.bad { color: var(--bad); border-color: rgba(224, 82, 74, .5); }
 .status.pointers { color: var(--pointers); border-color: rgba(255, 138, 61, .5); }
 .status.win { color: var(--gold-2); border-color: var(--gold); }
 
@@ -332,9 +1003,9 @@ body::before {
   font-size: .68rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted);
 }
 .stat .label { white-space: nowrap; }
-.stat .value { font: 700 1.45rem/1.15 Georgia, serif; font-variant-numeric: tabular-nums; }
+.stat .value { font: 700 1.45rem/1.15 var(--font-heading); font-variant-numeric: tabular-nums; }
 .stat.total { border-color: rgba(63, 174, 106, .6); }
-.stat.total .value { color: #7fe0a4; }
+.stat.total .value { color: var(--good); }
 .stat.bad .value { color: var(--red); }
 .stat.lost .value { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--red); text-decoration-thickness: 2px; }
 .op { color: var(--muted); font-size: 1.2rem; }
@@ -345,10 +1016,8 @@ body::before {
   position: relative;
   padding: 14px;
   border-radius: 30px;
-  background:
-    repeating-linear-gradient(95deg, rgba(255, 255, 255, .035) 0 2px, transparent 2px 9px),
-    linear-gradient(#7c4b27, #4b2a13);
-  box-shadow: 0 14px 30px rgba(0, 0, 0, .55), inset 0 2px 0 rgba(255, 255, 255, .15), inset 0 -3px 0 rgba(0, 0, 0, .35);
+  background: var(--frame);
+  box-shadow: 0 14px 30px var(--frame-shadow), inset 0 2px 0 rgba(255, 255, 255, .15), inset 0 -3px 0 rgba(0, 0, 0, .35);
 }
 .table {
   position: relative;
@@ -573,18 +1242,21 @@ body::before {
 .p4 { grid-area: 2 / 1; } .p5 { grid-area: 2 / 2; } .p6 { grid-area: 2 / 3; }
 .p7 { grid-area: 3 / 1; } .p9 { grid-area: 3 / 3; }
 
+/* Selected dice look the same in every theme: Cozy dark's gold (and its red for a selection that
+   doesn't score), like the dice themselves, rather than each theme's accent colour. */
+.die { --select: #e8b54a; --select-bad: #e0524a; }
 .die.selected .face {
   background: linear-gradient(145deg, #fff9dc 0%, #fbe7a3 50%, #eac968 100%);
-  box-shadow: inset 0 0 0 3px var(--gold), inset -3px -4px 8px rgba(0, 0, 0, .1);
+  box-shadow: inset 0 0 0 3px var(--select), inset -3px -4px 8px rgba(0, 0, 0, .1);
 }
 .table.invalid .die.selected .face {
   background: linear-gradient(145deg, #fff0ee 0%, #ffd0cb 50%, #f2a59e 100%);
-  box-shadow: inset 0 0 0 3px var(--red), inset -3px -4px 8px rgba(0, 0, 0, .1);
+  box-shadow: inset 0 0 0 3px var(--select-bad), inset -3px -4px 8px rgba(0, 0, 0, .1);
 }
 /* The corners show the inner cube: give it the border's color so the outline runs round them. */
 .core { transition: background .2s; }
-.die.selected .core { background: var(--gold); }
-.table.invalid .die.selected .core { background: var(--red); }
+.die.selected .core { background: var(--select); }
+.table.invalid .die.selected .core { background: var(--select-bad); }
 
 .die.tossing {
   animation: toss var(--dur, 900ms) cubic-bezier(.25, .7, .35, 1) var(--delay, 0ms) both;
@@ -631,7 +1303,7 @@ body::before {
 /* ---------------------------------------------------------------- controls */
 
 .controls { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
-.hint { min-height: 1.3em; margin: -4px 0 0; text-align: center; color: #ffb3ac; font-size: .9rem; line-height: 1.3; }
+.hint { min-height: 1.3em; margin: -4px 0 0; text-align: center; color: var(--bad); font-size: .9rem; line-height: 1.3; }
 .keys { text-align: center; margin: 0; }
 
 /* ---------------------------------------------------------------- log */
@@ -647,11 +1319,11 @@ body::before {
   gap: 2px;
 }
 .log li { padding: 4px 6px; border-radius: 6px; }
-.log li:first-child { background: rgba(255, 255, 255, .04); }
+.log li:first-child { background: var(--log-latest); }
 .log-detail { display: block; margin-top: 2px; font-size: .78rem; color: var(--muted); }
 .log-turn { color: var(--muted); border-top: 1px solid var(--line); margin-top: 4px; padding-top: 6px !important; }
-.log-bank { color: #8fe6b0; }
-.log-bust { color: #ff9d94; }
+.log-bank { color: var(--good); }
+.log-bust { color: var(--bad); }
 .log-final { color: var(--gold-2); font-weight: 600; }
 .log-win { color: var(--gold-2); font-weight: 700; }
 .log-info { color: var(--muted); font-style: italic; }
@@ -678,11 +1350,11 @@ html:has(dialog[open]), html:has(dialog[open]) body { overflow: hidden; }
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 16px;
-  box-shadow: 0 30px 80px rgba(0, 0, 0, .7);
+  box-shadow: 0 30px 80px var(--shadow);
 }
 .dialog.wide { width: min(760px, calc(100vw - 24px)); }
-.dialog::backdrop { background: rgba(8, 6, 4, .7); backdrop-filter: blur(3px); }
-.dialog h2 { font-size: 1.4rem; margin-bottom: 14px; }
+.dialog::backdrop { background: var(--backdrop); backdrop-filter: blur(3px); }
+.dialog h2 { font-size: 1.4rem; line-height: 1.25; margin-bottom: 14px; }
 /* Popups start focused on their heading (js/app.js), not on a field, so a phone doesn't pop up
    its keyboard or a picker the moment one opens. The heading needs no focus ring. */
 .dialog h2:focus { outline: none; }
@@ -715,10 +1387,72 @@ input[type=text]::placeholder { color: var(--muted); opacity: .75; }
 .segmented input:checked + span { background: var(--panel-2); color: var(--gold-2); box-shadow: inset 0 -2px 0 var(--gold); }
 .segmented input:focus-visible + span { outline: 3px solid var(--gold-2); outline-offset: -3px; }
 .setting .small-text { margin: 8px 0 0; }
+/* Theme picker: a small picture of each theme (header, side panel, the table, a button). */
+.themes {   /* two rows, Dark and Light, with the families across: Cozy, Simple, then Starlight or Doodle */
+  display: grid;
+  grid-template-columns: auto repeat(3, minmax(0, 1fr));
+  align-items: center;
+  gap: 12px 12px;
+}
+.themes-row { font: 700 .85rem/1.2 system-ui, sans-serif; color: var(--text); white-space: nowrap; padding-right: 2px; }
+.theme-name { font-size: .82rem; text-align: center; color: var(--muted); }
+.theme-opt input:checked ~ .theme-name { color: var(--gold-2); font-weight: 800; }
+.theme-opt { position: relative; display: flex; flex-direction: column; gap: 6px; cursor: pointer; }
+.theme-opt input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.theme-swatch {
+  position: relative; display: block;
+  aspect-ratio: 4 / 3;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--s-bg);
+  border: 2px solid var(--line);
+  transition: border-color .15s, transform .1s;
+}
+.theme-swatch > span { position: absolute; display: block; }
+.sw-bar { left: 0; right: 0; top: 0; height: 16%; background: var(--s-panel); border-bottom: 1px solid rgba(127, 127, 127, .25); }
+.sw-panel { left: 8%; top: 26%; width: 22%; bottom: 12%; border-radius: 4px; background: var(--s-panel); }
+.sw-felt { left: 38%; right: 8%; top: 26%; height: 40%; border-radius: 6px; background: radial-gradient(ellipse at 50% 40%, #2f8a4f, #12472a); }   /* the usual green table, whatever theme is showing */
+.sw-dot { left: 38%; width: 30%; top: 74%; height: 12%; border-radius: 3px; background: var(--s-accent); }
+/* The fun themes' swatches show a hint of their pattern. */
+.theme-opt input[value="starlight"] ~ .theme-swatch {
+  background-image: radial-gradient(1px 1px at 20% 30%, #fff, transparent), radial-gradient(1px 1px at 70% 20%, #9feaff, transparent),
+                    radial-gradient(1px 1px at 85% 60%, #fff, transparent), radial-gradient(1px 1px at 12% 80%, #ffb8f0, transparent),
+                    radial-gradient(60% 50% at 20% 20%, rgba(122, 92, 255, .35), transparent);
+}
+.theme-opt input[value="starlight"] ~ .theme-swatch .sw-felt { background: radial-gradient(ellipse at 50% 40%, #2d3f9e, #111947); }
+.theme-opt input[value="doodle"] ~ .theme-swatch {   /* crayon marks on plain paper */
+  background-image: radial-gradient(3px 3px at 12% 70%, #ff6b6b 99%, transparent), radial-gradient(3px 3px at 22% 88%, #4d7cff 99%, transparent),
+                    radial-gradient(3px 3px at 90% 90%, #36b37e 99%, transparent), radial-gradient(4px 3px at 32% 20%, #ff9f2e 99%, transparent),
+                    radial-gradient(3px 3px at 68% 12%, #9b6bff 99%, transparent);
+}
+.theme-opt input[value="doodle"] ~ .theme-swatch .sw-bar { background: #8d623d; }
+.theme-opt input[value="doodle"] ~ .theme-swatch .sw-panel,
+.theme-opt input[value="doodle"] ~ .theme-swatch .sw-dot { outline: 1.5px solid #2d2a26; }
+.theme-opt:hover .theme-swatch { border-color: var(--muted); }
+/* The chosen theme: a thick accent ring, lifted a little, with a check badge, so it's plain in
+   every theme (Doodle outlines every swatch in ink). */
+.theme-opt input:checked ~ .theme-swatch {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px var(--gold);
+  transform: translateY(-2px);
+}
+.theme-opt input:checked ~ .theme-swatch::after {
+  content: "\2713";   /* a check mark */
+  position: absolute;
+  top: 5px; right: 5px;
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  background: var(--gold);
+  color: var(--bg);
+  font: 800 13px/20px system-ui, sans-serif;
+  text-align: center;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .4);
+}
+.theme-opt input:focus-visible ~ .theme-swatch { outline: 3px solid var(--gold-2); outline-offset: 2px; }
 select, input[type=text] {
   font: inherit;
   color: var(--text);
-  background: #1a1511;
+  background: var(--field);
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 8px 10px;
@@ -735,7 +1469,7 @@ select:focus, input[type=text]:focus { outline: 2px solid var(--gold); outline-o
 }
 .ng-cpu { display: flex; align-items: center; gap: 6px; font-size: .88rem; color: var(--muted); cursor: pointer; user-select: none; }
 .ng-cpu input { width: 17px; height: 17px; accent-color: var(--gold); }
-.warn { color: #ffc58a; font-size: .85rem; margin: 0; }
+.warn { color: var(--warn); font-size: .85rem; margin: 0; }
 
 .over-list { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 8px; }
 .over-list li {
@@ -746,20 +1480,20 @@ select:focus, input[type=text]:focus { outline: 2px solid var(--gold); outline-o
   border-radius: 10px;
   background: var(--panel-2);
 }
-.over-list li.win { border: 1px solid var(--green); background: #1f3326; }
+.over-list li.win { border: 1px solid var(--green); background: var(--winner-bg); }
 .over-list li.win .name::before { content: "\2605  "; color: var(--gold-2); }
 .over-list .name { font-weight: 600; }
-.over-list .score { font: 700 1.3rem/1 Georgia, serif; grid-row: span 2; align-self: center; }
+.over-list .score { font: 700 1.3rem/1 var(--font-heading); grid-row: span 2; align-self: center; }
 
 .rules { padding-left: 1.2rem; margin: 0; display: grid; gap: 6px; }
 .rules-scoring { margin: 16px 0 10px; border-top: 1px solid var(--line); padding-top: 10px; }
-.rules-scoring summary { cursor: pointer; color: var(--gold-2); font: 700 1rem Georgia, serif; }
+.rules-scoring summary { cursor: pointer; color: var(--gold-2); font: 700 1rem var(--font-heading); }
 #log-full { overflow: visible; }
 
 .highlights { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
 .hl-card { background: var(--panel-2); border-radius: 10px; padding: 12px; }
 .hl-label { font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
-.hl-value { font: 700 1.5rem/1.2 Georgia, serif; color: var(--gold-2); }
+.hl-value { font: 700 1.5rem/1.2 var(--font-heading); color: var(--gold-2); }
 .records-table { width: 100%; border-collapse: collapse; font-size: .86rem; }
 .records-table th { text-align: left; font-weight: 600; color: var(--muted); font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; padding: 6px; border-bottom: 1px solid var(--line); }
 .records-table td { padding: 6px; border-bottom: 1px dashed var(--line); vertical-align: top; }
@@ -771,12 +1505,12 @@ select:focus, input[type=text]:focus { outline: 2px solid var(--gold); outline-o
   left: 50%;
   bottom: calc(22px + env(safe-area-inset-bottom, 0px));
   transform: translate(-50%, 20px);
-  background: #f2ebdf;
-  color: #1e1914;
+  background: var(--toast-bg);
+  color: var(--toast-fg);
   font-weight: 600;
   padding: 10px 18px;
   border-radius: 999px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, .5);
+  box-shadow: 0 10px 30px var(--shadow);
   opacity: 0;
   pointer-events: none;
   transition: opacity .25s, transform .25s;
@@ -788,16 +1522,16 @@ select:focus, input[type=text]:focus { outline: 2px solid var(--gold); outline-o
 
 /* ---------------------------------------------------------------- dev menu (?dev) */
 
-.dev-btn { color: #c9d7ff; }
+.dev-btn { color: var(--dev-fg); }
 .dev-pill {
   position: absolute;
   left: 22px; top: 20px;
   z-index: 6;
   font: 700 .72rem/1 system-ui, sans-serif;
   letter-spacing: .04em;
-  color: #c9d7ff;
-  background: rgba(43, 53, 83, .92);
-  border: 1px solid #4a5a8a;
+  color: var(--dev-fg);
+  background: linear-gradient(var(--dev-bg), var(--dev-bg)), var(--panel);   /* solid, over the felt */
+  border: 1px solid var(--dev-border);
   border-radius: 999px;
   padding: 5px 10px;
   pointer-events: none;
@@ -822,16 +1556,16 @@ select:focus, input[type=text]:focus { outline: 2px solid var(--gold); outline-o
 .dev-tools { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .dev-tools[hidden] { display: none; }
 .dev-pick { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 10px; }
-.dev-pick-label { font: 600 .72rem/1 system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #c9d7ff; }
+.dev-pick-label { font: 600 .72rem/1 system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--dev-fg); }
 /* Each roll button shows its dice and rolls them when clicked. */
 .dev-rigs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .dev-rig {
   display: flex; flex-direction: column; align-items: center; gap: 4px;
   padding: 6px 8px;
-  background: rgba(43, 53, 83, .55);
-  border: 1px solid #4a5a8a;
+  background: var(--dev-bg);
+  border: 1px solid var(--dev-border);
   border-radius: 9px;
-  color: #c9d7ff;
+  color: var(--dev-fg);
   font: 600 .7rem/1.1 system-ui, sans-serif;
   cursor: pointer;
 }
@@ -877,6 +1611,7 @@ select:focus, input[type=text]:focus { outline: 2px solid var(--gold); outline-o
   /* Roll gets the wider column, and labels stay on one line (text shrinks a little on
      narrow phones), so "Keep scoring & roll 2" vs "Keep & roll 5" never changes the height. */
   .btn.big { min-width: 0; padding: 14px 8px; white-space: nowrap; font-size: clamp(.9rem, 4.3vw, 1.05rem); }
+  html[data-theme="doodle"] .btn.big { padding: 13px 7px; }   /* (its 1px thicker outline) */
   .keys { display: none; }
   .turn-summary { flex-wrap: nowrap; gap: 6px; }
   .stat { min-width: 0; flex: 1; padding: 4px 8px; }
@@ -895,6 +1630,12 @@ select:focus, input[type=text]:focus { outline: 2px solid var(--gold); outline-o
   .stat .label { letter-spacing: .06em; }
   /* Status: smaller text, and always room for two lines, so selecting dice never moves the table. */
   .status { font-size: 1rem; min-height: calc(2.6em + 18px); }
+  html[data-theme="starlight"] .status { font-size: .88rem; }   /* monospace is wide: keep messages to two lines on narrow phones */
+  /* Doodle's tilted cards, their second pencil line and their hard shadows reach a few pixels
+     past each card. The row scrolls sideways (for many players), so anything past its edge made it
+     scroll up and down a little too, and clipped the shadows: room inside the row for all of that,
+     with the cards left exactly where they were. */
+  html[data-theme="doodle"] .scoreboard { padding: 6px 7px 8px 6px; margin: -6px -7px -8px -6px; }
   .hint { min-height: 2.6em; font-size: .8rem; margin: -2px 0 0; }   /* room for a wrapped hint */
   /* Messages ("Dev banked 800.") drop in under the header, not over the scoreboard at the bottom. */
   .toast {
@@ -911,6 +1652,8 @@ select:focus, input[type=text]:focus { outline: 2px solid var(--gold); outline-o
   .dialog-actions { margin-left: -18px; margin-right: -18px; padding-left: 18px; padding-right: 18px; }
   /* iOS zooms in on any text field under 16px when you tap it. */
   select, input[type=text] { font-size: 16px; }
+  .themes { gap: 8px 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .themes-row { grid-column: 1 / -1; margin-bottom: -2px; }   /* Dark and Light sit above their rows, leaving the width to the swatches */
   /* Dev tools: compact rows, so the table keeps its room. The roll buttons scroll sideways. */
   .dev-tools { gap: 6px; align-items: stretch; flex: none; }
   .dev-pick { flex-wrap: nowrap; gap: 6px; justify-content: space-between; }
@@ -929,4 +1672,5 @@ select:focus, input[type=text]:focus { outline: 2px solid var(--gold); outline-o
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+  .aurora i { animation: none !important; }   /* the aurora holds still (js/sky.js keeps the stars still) */
 }

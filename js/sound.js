@@ -152,8 +152,8 @@
     document.addEventListener(type, unlock, { capture: true, passive: true });
   });
 
-  function playElement(name) {
-    if (typeof Audio === 'undefined') return;
+  function playElement(name, from) {
+    if (typeof Audio === 'undefined') return null;
     try {
       if (!elements[name]) {
         elements[name] = new Audio('sounds/' + name + '.mp3');
@@ -161,23 +161,28 @@
       }
       var a = elements[name].cloneNode();
       a.volume = Math.min(1, volumeOf(name) * masterGain());
+      if (from) { try { a.currentTime = from; } catch (e) { /* plays from the start instead */ } }
       var p = a.play();
       // Browsers refuse audio until the page has had a click or key press; that's fine to ignore.
       if (p && typeof p.catch === 'function') p.catch(function () {});
-    } catch (e) { /* no audio support */ }
+      return a;
+    } catch (e) { return null; }   // no audio support
   }
 
-  /** Play a sound. Overlapping plays are fine. */
-  function play(name) {
-    if (muted() || NAMES.indexOf(name) < 0) return;
+  /**
+   * Start a sound, `from` seconds into it (0: the whole thing). Returns what's playing (an
+   * audio source or an <audio> element), so it can be stopped, or null if nothing started.
+   */
+  function start(name, from) {
+    if (muted() || NAMES.indexOf(name) < 0) return null;
     var webAudio = Ctx && data[name] && !failed[name];
-    if (!webAudio) { playElement(name); return; }
+    if (!webAudio) return playElement(name, from);
     // Before the first gesture, or while suspended with nothing waking it, skip the sound
     // rather than queue it: a suspended context would play every queued sound at once when it
     // resumes much later. While it's waking (the first tap), queue it instead (see unlock).
-    if (!ctx || !buffers[name]) return;
+    if (!ctx || !buffers[name]) return null;
     var wakingUp = ctx.state !== 'running';
-    if (wakingUp && !waking) return;
+    if (wakingUp && !waking) return null;
     try {
       var src = ctx.createBufferSource();
       var gain = ctx.createGain();
@@ -185,9 +190,30 @@
       gain.gain.value = volumeOf(name);
       src.connect(gain);
       gain.connect(master || ctx.destination);
-      src.start(0);
+      src.start(0, from || 0);
       if (wakingUp) queued.push(src);
-    } catch (e) { /* ignore */ }
+      return src;
+    } catch (e) { return null; }
+  }
+
+  /** Play a sound. Overlapping plays are fine. */
+  function play(name) { start(name, 0); }
+
+  /*
+   * The volume preview: a two-dice roll, as loud as the dice in the game, so the level you
+   * choose is the level you'll hear. It starts just before the dice hit the table, skipping
+   * the clip's hand rattle (the first hit is 0.40s in: LEAD in tools/build-sounds.py), so it
+   * sounds the moment you click. A new preview cuts off the one before, so clicking through
+   * the levels doesn't pile up dice.
+   */
+  var PREVIEW = 'roll-2', PREVIEW_FROM = 0.36;
+  var previewing = null;
+  function preview() {
+    if (previewing) {
+      try { if (previewing.stop) previewing.stop(); else previewing.pause(); } catch (e) { /* already over */ }
+      previewing = null;
+    }
+    previewing = start(PREVIEW, PREVIEW_FROM);   // (nothing when muted: the silence is the preview)
   }
 
   /** Set the volume (0 to 100, 0 is muted) and save it. Sounds already playing change too. */
@@ -216,6 +242,8 @@
 
   TenK.Sound = {
     play: play,
+    /** Play the volume preview at the current level (see PREVIEW). */
+    preview: preview,
     volume: function () { return volume; },
     setVolume: setVolume,
     stepVolume: stepVolume,

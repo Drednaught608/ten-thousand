@@ -14,7 +14,8 @@ Everything is plain HTML, CSS and JavaScript. There is no build step, no npm and
 - **Bank** adds your turn total to your score.
 - Keyboard: `1`–`6` toggle dice, `R` roll, `B` bank.
 - The header has just two buttons, at every screen size. The speaker steps through the volume: high, medium, low, muted, then high again (the icon shows two waves, one, none, or a cross). The ☰ menu holds **New game**, **Records**, **How to play** and **Settings**, plus **Game log** and **Scoring** on phones, where those aren't side panels.
-- **Settings** has a volume slider for any level in between (letting go plays a sound at the new level, and the speaker beside it mutes and unmutes) and the computer's speed: Relaxed, Normal or Fast. Both are remembered and apply to every game straight away, even partway through a computer's turn.
+- **Settings** has the theme, a volume slider for any level in between (letting go plays a sound at the new level, and the speaker beside it mutes and unmutes) and the computer's speed: Relaxed, Normal or Fast. All are remembered and apply straight away, even partway through a computer's turn.
+- Six themes. **Cozy dark** (the default: warm browns and gold) and **Cozy light** (the same style in parchment colours) have a textured background: linen in Cozy dark, paper in Cozy light. Each is SVG noise lit from one side, so it shows as real surface relief, blended into the background colour. **Dark** and **Light** are plain themes like most sites use (neutral greys, blue accents, no serif headings). Two fun ones restyle the table too: **Starlight** (a starfield with nebulae and a soft aurora drifting down each side, where every star twinkles and now and then a shooting star streaks behind the game, from a random place, in a random direction and with its own streak length, a moon by the scoreboard (beside it on wide screens, under it otherwise; on a phone, glowing through the glass of the Set Aside box), a real NASA photo of the Moon showing tonight's real phase (worked out from the device's date and clock, no internet needed), glassy panels, soft moonlit blues, monospace headings, and an indigo felt table in a soft dark wood frame; with reduced motion turned on in the system settings, the sky and aurora keep still) and **Doodle** (a child's sketchpad: crayon drawings all over plain paper, from a house and stick-figure people to a cat, a rocket, a fish, balloons and a boat, with a spiral binding along the top, and the game drawn on by hand, with wobbly ink-outlined stickers traced twice in pencil, slight tilts, crayon-hatched buttons, squiggle-underlined headings and handwritten lettering). The dice are the same in every theme. The cozy and fun themes also colour the scrollbars to match (where the browser allows it). In Settings they're in two rows, Dark (Cozy, Simple, Starlight) and Light (Cozy, Simple, Doodle), so each family's pair lines up in a column. The theme is applied before the page shows, so it never flashes in the wrong colours.
 - On phones, the game fits on one screen without scrolling, and when it fits, page scrolling and the bounce are switched off so a swipe never drags the screen (a screen too short for the game still scrolls). The scoreboard shrinks to a row of small squares along the bottom, and the dice table takes whatever room is left. **Scoring** and **Game log** (side panels on wider screens) are in the ☰ menu.
 - The rules open with the scoring table folded away under **Scoring**, one tap to expand.
 
@@ -47,10 +48,10 @@ The game is saved to `localStorage` after every action, silently (you're only to
 - `tenthousand.session.v1`: the game in progress, including dice on the table and your current selection. Reload or close the tab and you pick up exactly where you left off.
 - `tenthousand.records.v1`: finished games, used for the Records screen (biggest single turn, fewest turns to the target in solo games, player standings, recent games).
 - `tenthousand.settings.v1`: the last game setup (players, target, opening minimum).
-- `tenthousand.prefs.v1`: Settings, currently the computer's speed. Before it was a setting, each game had its own speed; the first load takes the last one used.
+- `tenthousand.prefs.v1`: Settings (the theme and the computer's speed), and whether the Scoring table under the scoreboard was left open. Before it was a setting, each game had its own speed; the first load takes the last one used.
 - `tenthousand.sound.v1`: the volume, 0 to 100 (0 is muted). Older saves of `on` and `off` load as full volume and muted.
 
-Another tab of the game picks up a changed volume or speed straight away.
+Another tab of the game picks up a changed theme, volume or speed straight away.
 
 Keys are prefixed so they don't collide with other projects on the same `username.github.io` origin. The [dev menu](#dev-menu) mode (`?dev`) never touches any of them; it uses `sessionStorage` instead.
 
@@ -147,7 +148,7 @@ The saved game is the one true game. Every save gets a new stamp, and before any
 
 ```
 index.html        page markup and dialogs
-css/style.css     layout, felt table, 3D dice, animations
+css/style.css     themes, layout, felt table, 3D dice, animations
 js/scoring.js     scoring rules (TenK.Scoring)
 js/storage.js     localStorage persistence (TenK.Storage)
 js/game.js        game state machine (TenK.Game)
@@ -157,10 +158,13 @@ sounds/sounds.js  the sound effects as base64 data (TenK.SoundData), generated
 js/sound.js       sound effect playback and volume (TenK.Sound)
 js/app.js         UI wiring, rendering, CPU turns
 js/dev.js         dev tools for rigging rolls, and the dev menu for sounds, with ?dev (TenK.Dev)
+js/sky.js         the Starlight theme's twinkling starfield, shooting stars and moon (today's phase), drawn on canvases (TenK.Sky)
 sounds/           sound effect MP3 files and their credits
 sw.js             service worker for offline play when installed (http(s) only)
 manifest.webmanifest  install details for Add to Home Screen
 icons/            app icons for phones
+img/moon.jpg      the Starlight moon's face: NASA's Lunar Reconnaissance Orbiter photo of the near side
+                  (NASA/GSFC/Arizona State University, public domain), shrunk to 112px
 tests/run.js      tests: make test (or node tests/run.js)
 Makefile          make: the build steps a change needs (see Building)
 tools/build-sounds.py  rebuilds sounds/ from the source packs (not needed to run the game)

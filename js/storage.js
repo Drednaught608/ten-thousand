@@ -16,7 +16,7 @@
     session: 'tenthousand.session.v1',
     records: 'tenthousand.records.v1',
     settings: 'tenthousand.settings.v1',   // the last new-game setup: players, target, opening minimum
-    prefs: 'tenthousand.prefs.v1'          // the Settings popup: computer speed
+    prefs: 'tenthousand.prefs.v1'          // the Settings popup: computer speed and theme
   };
   var MAX_GAMES = 500;
 
@@ -138,7 +138,7 @@
     clearRecords: function () { remove(KEYS.records); },
     loadSettings: function () { return read(KEYS.settings); },
     saveSettings: function (s) { return write(KEYS.settings, s); },
-    /** Preferences from the Settings popup ({ cpuSpeed }), or null. */
+    /** Preferences from the Settings popup ({ cpuSpeed, theme }), or null. */
     loadPrefs: function () { var p = read(KEYS.prefs); return p && typeof p === 'object' && !Array.isArray(p) ? p : null; },
     savePrefs: function (p) { return write(KEYS.prefs, p); },
     prefsKey: KEYS.prefs

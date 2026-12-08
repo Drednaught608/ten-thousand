@@ -544,7 +544,7 @@ function soundPage({ strict, muted, stored }) {
     createGain() { const g = { gain: { value: 1 }, connect(to) { g.to = to; } }; gains.push(g); return g; }
     createBufferSource() {
       const ctx = this;
-      return { connect() {}, stop() { this.stopped = true; }, start() { if (this.buffer && this.buffer.fake) started.push({ ctxState: ctx.state, src: this }); } };
+      return { connect() {}, stop() { this.stopped = true; }, start(when, from) { if (this.buffer && this.buffer.fake) started.push({ ctxState: ctx.state, src: this, from: from || 0 }); } };
     }
   }
   global.document = { addEventListener: (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); } };
@@ -553,7 +553,7 @@ function soundPage({ strict, muted, stored }) {
   if (stored != null) local.setItem('tenthousand.sound.v1', stored);
   const win = { location: { search: '' }, localStorage: local, sessionStorage: fakeStorage(),
     AudioContext: FakeCtx, OfflineAudioContext: FakeCtx, atob: s => Buffer.from(s, 'base64').toString('binary') };
-  win.TenK = { SoundData: { pass: 'AAAA', bust: 'AAAA', 'roll-6': 'AAAA' } };
+  win.TenK = { SoundData: { pass: 'AAAA', bust: 'AAAA', 'roll-2': 'AAAA', 'roll-6': 'AAAA' } };
   const T = load(['storage', 'sound'], win);
   const tap = async () => {
     gesture = true;
@@ -631,6 +631,20 @@ function soundPage({ strict, muted, stored }) {
   p.local.setItem('tenthousand.sound.v1', '77');
   p.Sound.reload();
   eq('reload picks up the other tab', [p.Sound.volume(), p.master().gain.value.toFixed(4)], [77, (0.77 * 0.77).toFixed(4)]);
+
+  // The volume preview: the dice from just before they hit (no hand rattle first), one at a time.
+  p = soundPage({ strict: false });
+  p.Sound.preview();
+  eq('preview: plays at once, from the first hit', [p.started.length, p.started[0].from], [1, 0.36]);
+  p.Sound.preview();
+  eq('preview: a new one cuts off the last', [p.started.length, p.started[0].src.stopped, !!p.started[1].src.stopped], [2, true, false]);
+  p.Sound.setVolume(0);
+  p.Sound.preview();
+  eq('preview: muted is silent, and stops the last one', [p.started.length, p.started[1].src.stopped], [2, true]);
+  p.Sound.play('pass');
+  p.Sound.setVolume(66);
+  p.Sound.play('pass');
+  eq('play still starts sounds from the beginning', p.started[p.started.length - 1].from, 0);
 
   console.log((failed ? failed + ' failed, ' : '') + passed + ' passed');
   process.exitCode = failed ? 1 : 0;

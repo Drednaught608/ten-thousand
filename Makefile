@@ -7,7 +7,7 @@
 # Which changes need what:
 #
 #   You changed                                      Run          What happens
-#   css/, js/, index.html, sw.js, the manifest       make         the version is bumped
+#   css/, js/, img/, index.html, sw.js, manifest     make         the version is bumped
 #   an MP3 in sounds/ (your own recording)           make         sounds.js rebuilt, version bumped
 #   the synthesized sounds in tools/build-sounds.py  make synth   MP3s remade (ffmpeg), then make
 #   the roll or pass clips, or the source packs      make sounds  every MP3 remade from the zips

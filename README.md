@@ -72,13 +72,13 @@ The sounds are MP3 files in `sounds/`. `sounds/sounds.js` holds the same files a
 
 A roll plays one of these, biggest first: six of a kind (with a "Ten Thousand!" banner, the game's namesake), a straight (with a "Straight! 2,000" banner), all pointers, three 1s, then another three of a kind. Six of a kind and a straight always use all six dice, so they take the place of the all-pointers banner and chime. Any other all-pointers roll plays the all-pointers chime, even if it includes three 1s or another three of a kind. When a three (or more) of a kind isn't all pointers, its dice also glow for a moment and their score floats up off them (brighter for three 1s).
 
-The dice recordings come from two free CC0 packs, listed in [sounds/CREDITS.md](sounds/CREDITS.md). `tools/build-sounds.py` turns them into these files. It trims each clip, lines up the first impact with the on-screen landing, evens out the volume, and synthesizes the bust sound and the chimes and jingles. To rebuild, download both zips and run:
+The dice recordings come from two free CC0 packs, listed in [sounds/CREDITS.md](sounds/CREDITS.md). `tools/build-sounds.py` turns them into these files. It trims each clip, lines up the first impact with the on-screen landing, evens out the volume, and synthesizes the bust sound and the chimes and jingles. To rebuild, download both zips into the project folder and run `make sounds` (it uses the zips' default names; set `ROLLING_ZIP=` and `KENNEY_ZIP=` for others), or directly:
 
 ```
 python tools/build-sounds.py "SFX Pack - Rolling Dice.zip" kenney_casino-audio.zip
 ```
 
-The script needs ffmpeg. `--synth-only` rebuilds just the synthesized sounds, without the zips; name some to rebuild only those (`--synth-only straight six-kind`). You can also replace any MP3 with your own recording of the same name, then run `python tools/build-sounds.py --bundle` to rebuild `sounds.js` (no ffmpeg needed for that).
+The script needs ffmpeg. `make synth` (`--synth-only`) rebuilds just the synthesized sounds, without the zips; to rebuild only some, name them: `python tools/build-sounds.py --synth-only straight six-kind`. You can also replace any MP3 with your own recording of the same name, then run `make`, which rebuilds `sounds.js` (no ffmpeg needed for that).
 
 The game tries to have sound from the moment the page opens, so a game reloaded on the computer's turn isn't silent. Whether that's allowed is the browser's call: Chrome and Edge usually allow it on a site you've played before, but Safari and every iPhone and iPad browser block audio until the first tap, click or key press anywhere on the page. Sounds asked for before then are skipped, not saved up. On iPhone and iPad, Web Audio follows the silent switch, so the game is quiet while the phone is on silent.
 
@@ -98,19 +98,15 @@ When a roll uses fewer than six dice, only the first faces count, and the rest a
 
 Dev mode is only for testing, so it never reads or writes localStorage. It keeps its own game, records, settings, volume and chosen faces in the tab's `sessionStorage` instead. They survive a reload, so you can change code and refresh without losing your test setup, and they're gone when you close the tab. Each tab gets its own dev game, and your real game is still there when you drop `?dev`. People default to "Dev" (or "Dev 1", "Dev 2"…) instead of "Player". Without `?dev`, none of this shows.
 
+## Building
+
+The game needs no build to run: the files in the repo are the game. Before a commit, though, run `make`. It rebuilds `sounds/sounds.js` if an MP3 changed and redraws the icons if their script changed. It also bumps the `?v=` version (once per commit) if a game file changed, so browsers fetch the new files instead of mixing them with cached old ones. Then it runs the tests. Each step only runs when it's needed, so `make` is always safe. It needs Python 3 and Node.js.
+
+The checklist of which changes need which command (`make`, `make synth` or `make sounds`), and the other targets, are at the top of the [Makefile](Makefile). `make help` prints them.
+
 ## Deploying to GitHub Pages
 
-Push the repo, then go to **Settings → Pages** and choose **Deploy from a branch**, with `main` and `/ (root)`. No build is needed.
-
-### Before each release: bump the version
-
-GitHub Pages lets browsers cache files for about 10 minutes, so right after a deploy a returning player could get some new files and some old ones, which can break the game until the cache expires. Every stylesheet and script link in `index.html` ends in `?v=<version>`. Change the version and browsers fetch fresh copies of everything at once. Before pushing a release, run:
-
-```
-python tools/bump-version.py
-```
-
-It counts the version up (1 → 2), updating all the links and the offline cache name in `sw.js` together. `python tools/bump-version.py 2.0` sets a version of your choice, and `--check` prints the current one. Opening the game from `file://` ignores the `?v=` part, so it doesn't matter there.
+Push the repo, then go to **Settings → Pages** and choose **Deploy from a branch**, with `main` and `/ (root)`. Pages serves the files as they are, so there's no build on GitHub's side. Run `make` before each commit (see [Building](#building)) so the version is bumped.
 
 ## Installing on a phone
 
@@ -127,15 +123,17 @@ The installed app behaves a little more like a native game than the page in a br
 
 Since iOS 26.1, iOS draws a shadow or fade where the status bar meets an installed web app. This is a known WebKit bug with no confirmed workaround ([301994](https://bugs.webkit.org/show_bug.cgi?id=301994), [305546](https://bugs.webkit.org/show_bug.cgi?id=305546)). The fade sits just below the status bar, over the top of the page, so the installed app adds 24px of extra space above the top bar (`--top-gap` in `css/style.css`). That keeps the logo and menu button clear of it, and the fade only covers that empty strip of header colour. A normal browser tab doesn't get the gap, since Safari doesn't draw the fade there.
 
-The icons are drawn by `python tools/make-icons.py` (standard library only), if you ever want to change them.
+The icons are drawn by `tools/make-icons.py` (standard library only). After changing it, `make` redraws them.
 
 ## Tests
 
-The scoring rules, turn logic, dice selection, save repair and dev-mode storage have tests that need only Node.js (no npm or packages):
+The scoring rules, turn logic, dice selection, save repair, dev-mode storage, volume and settings have tests that need only Node.js (no npm or packages). `make` runs them, or on their own:
 
 ```
-node tests/run.js
+make test
 ```
+
+(That's `node tests/run.js`, which also works without make.)
 
 It also plays 300 computer-only games, saving and reloading the state at every step, and exits with an error if anything fails. The save tests check that a reload can't undo a roll or a bust, that a second tab can't play over the game, and that randomly damaged saves either load as a sound game or are refused. For a longer hunt through damaged saves, set `FUZZ_RUNS` (and optionally `FUZZ_SEED`), for example `FUZZ_RUNS=50000 node tests/run.js`.
 
@@ -163,9 +161,10 @@ sounds/           sound effect MP3 files and their credits
 sw.js             service worker for offline play when installed (http(s) only)
 manifest.webmanifest  install details for Add to Home Screen
 icons/            app icons for phones
-tests/run.js      tests: node tests/run.js
+tests/run.js      tests: make test (or node tests/run.js)
+Makefile          make: the build steps a change needs (see Building)
 tools/build-sounds.py  rebuilds sounds/ from the source packs (not needed to run the game)
-tools/bump-version.py  bumps the ?v= version before a release
+tools/bump-version.py  bumps the ?v= version, once per commit (make runs it)
 tools/make-icons.py    draws icons/ (not needed to run the game)
 ```
 

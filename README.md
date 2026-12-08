@@ -124,6 +124,8 @@ The installed app behaves a little more like a native game than the page in a br
 
 Since iOS 26.1, iOS draws a shadow or fade where the status bar meets an installed web app. This is a known WebKit bug with no confirmed workaround ([301994](https://bugs.webkit.org/show_bug.cgi?id=301994), [305546](https://bugs.webkit.org/show_bug.cgi?id=305546)). The fade sits just below the status bar, over the top of the page, so the installed app adds 24px of extra space above the top bar (`--top-gap` in `css/style.css`). That keeps the logo and menu button clear of it, and the fade only covers that empty strip of header colour. A normal browser tab doesn't get the gap, since Safari doesn't draw the fade there.
 
+On a phone the game is exactly one screen tall, so it needs the screen's real height. The installed iPhone app with a dark theme draws under the status bar, and in that mode iOS can report the screen short by the status bar's height, typically on the first launch after it's added to the home screen. That left an empty strip under the game until the app was relaunched. So `js/app.js` measures the height itself (`measureScreen`) and measures again on resizing, turning the phone, coming back to the app and switching themes. When the reported height is short by about the status bar's height there, it uses the screen's full height instead.
+
 The icons are drawn by `tools/make-icons.py` (standard library only). After changing it, `make` redraws them.
 
 ## Tests

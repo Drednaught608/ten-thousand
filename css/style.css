@@ -1584,7 +1584,7 @@ select:focus, input[type=text]:focus { outline: 2px solid var(--gold); outline-o
      scoreboard at the bottom and the dice table stretching to fill whatever room is left. The game
      log and the scoring table move into the menu (as popups). A very short screen still
      scrolls rather than squash the table. */
-  body { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+  body { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; min-height: var(--app-height, 100dvh); }   /* (measured by js/app.js: see measureScreen) */
   /* align-items: stretch so every part is full width, even an empty table before the first roll. */
   .layout { flex: 1 1 auto; display: flex; flex-direction: column; align-items: stretch; gap: 8px; width: 100%; }
   .log-panel { display: none; }

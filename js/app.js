@@ -179,7 +179,53 @@
    */
   function updateFit() {
     var root = document.documentElement;
-    root.classList.toggle('fits-screen', root.scrollHeight <= window.innerHeight + 1);
+    root.classList.toggle('fits-screen', root.scrollHeight <= measureScreen() + 1);
+  }
+
+  /*
+   * The screen's real height. On a phone the game is exactly one screen tall, the dice table
+   * stretching to fill whatever room is left (css: --app-height), so it has to be right. CSS's
+   * own screen height (100vh, 100dvh) can be wrong in the installed iPhone app: drawn under the
+   * status bar (the dark themes' "black-translucent" mode), iOS can report the screen short by
+   * the status bar's height, typically on the first launch after it's added to the home screen,
+   * leaving an empty strip under the game. So it's measured here instead, and measured again
+   * whenever it could change (resizing, turning, coming back to the app, switching themes).
+   */
+  var appHeight = 0, insetProbe = null;
+
+  /** The height of the status bar's safe area (0 outside the installed app). */
+  function safeTop() {
+    if (!insetProbe) {
+      insetProbe = document.createElement('div');
+      insetProbe.setAttribute('aria-hidden', 'true');
+      insetProbe.style.cssText = 'position:fixed;left:0;top:0;width:0;visibility:hidden;pointer-events:none;height:env(safe-area-inset-top,0px)';
+      document.body.appendChild(insetProbe);
+    }
+    return insetProbe.offsetHeight;
+  }
+
+  function screenHeight() {
+    var h = window.innerHeight;
+    // Only the installed iPhone app (navigator.standalone is Apple's) in translucent mode,
+    // upright: there the page covers the whole screen, so the screen's height is the page's.
+    // When the reported height is short by about the status bar's height, use the screen's.
+    if (window.navigator.standalone === true && window.innerWidth < h && window.screen) {
+      var meta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+      if (meta && meta.getAttribute('content') === 'black-translucent') {
+        var full = window.screen.height, top = safeTop();
+        if (full > h && top > 0 && full - h <= top + 2) h = full;
+      }
+    }
+    return h;
+  }
+
+  function measureScreen() {
+    var h = screenHeight();
+    if (h !== appHeight) {
+      appHeight = h;
+      document.documentElement.style.setProperty('--app-height', h + 'px');
+    }
+    return h;
   }
 
   function renderScoreboard() {
@@ -326,7 +372,7 @@
 
     if (state.over) {
       var names = state.winners.map(function (i) { return state.players[i].name; });
-      if (state.players.length === 1) msg = names[0] + ' reached ' + fmt(state.target) + ' in ' + state.players[0].turns + ' turns!';
+      if (state.players.length === 1) msg = names[0] + ' reached ' + fmt(state.target) + ' in ' + state.players[0].turns + (state.players[0].turns === 1 ? ' turn!' : ' turns!');
       else msg = G.winsText(names) + ' with ' + fmt(state.players[state.winners[0]].score) + '!';
       cls += ' win';
     } else if (holding) {
@@ -410,9 +456,15 @@
     }
 
     if (state.over) {
+      // The game's finished: Roll starts the next one, and Bank becomes Results, to bring the
+      // results back up after they've been closed.
       roll.textContent = 'New game';
       roll.disabled = false;
-    } else if (t.phase === 'bust') {
+      bank.textContent = 'Results';
+      bank.disabled = false;
+      return;
+    }
+    if (t.phase === 'bust') {
       roll.textContent = 'Pass the dice';
       roll.disabled = !human;
     } else if (t.phase === 'ready') {
@@ -656,6 +708,7 @@
   function onBank(e) {
     if (pressIgnored(e)) return;
     if (syncFromSave()) return;
+    if (state && state.over) { showGameOver(true); return; }   // the Results button
     if (!canInteract()) return;
     doBank();
   }
@@ -922,7 +975,8 @@
 
   // ---------------------------------------------------------------- game over
 
-  function showGameOver() {
+  /** The results popup. `again`: brought back up with the Results button, so no fanfare. */
+  function showGameOver(again) {
     var ranked = state.players.map(function (p, i) { return { p: p, i: i }; })
       .sort(function (a, b) { return b.p.score - a.p.score; });
     var names = state.winners.map(function (i) { return state.players[i].name; });
@@ -936,7 +990,7 @@
       var best = fewestTurns(Store.loadRecords().games, state.target, state.id);
       if (state.rigged || Store.devMode) { /* not a real result: no record talk */ }
       else if (best == null || p.turns < best) sub += ' That’s a new record!';
-      else sub += ' Your best is ' + best + ' turns.';
+      else sub += ' Your best is ' + best + (best === 1 ? ' turn.' : ' turns.');
     } else {
       title = names.length > 1 ? 'It’s a tie!' : G.winsText(names) + '!';
       sub = 'Played to ' + fmt(state.target) + '.';
@@ -954,12 +1008,12 @@
       if (r.p.cpu) name.appendChild(h('span', 'badge', 'CPU'));
       li.appendChild(name);
       li.appendChild(h('span', 'score', fmt(r.p.score)));
-      li.appendChild(h('span', 'muted small-text', r.p.turns + ' turns · best turn ' + fmt(r.p.bestTurn)));
+      li.appendChild(h('span', 'muted small-text', r.p.turns + (r.p.turns === 1 ? ' turn' : ' turns') + ' · best turn ' + fmt(r.p.bestTurn)));
       ol.appendChild(li);
     });
     closeDialogs();
     showDialog($('dlg-over'));
-    Sound.play('game-over');
+    if (!again) Sound.play('game-over');
   }
 
   function fewestTurns(games, target, excludeId) {
@@ -1066,7 +1120,7 @@
       var tr = h('tr');
       tr.appendChild(h('td', 'nowrap', fmtDate(g.date)));
       var result = g.players.length === 1
-        ? g.players[0].name + ' reached ' + fmt(g.target) + ' in ' + g.players[0].turns + ' turns'
+        ? g.players[0].name + ' reached ' + fmt(g.target) + ' in ' + g.players[0].turns + (g.players[0].turns === 1 ? ' turn' : ' turns')
         : g.winners.join(' & ') + (g.winners.length > 1 ? ' tied' : ' won');
       tr.appendChild(h('td', null, result));
       tr.appendChild(h('td', 'muted', g.players.map(function (p) { return p.name + ' ' + fmt(p.score); }).join(' · ')));
@@ -1154,6 +1208,8 @@
     var meta = document.querySelector('meta[name="theme-color"]');
     var bar = window.getComputedStyle(root).getPropertyValue('--bar').trim();
     if (meta && bar) meta.setAttribute('content', bar);
+    // A new theme recolours iOS's own bars, which can make it measure the screen again.
+    if (document.body) { updateFit(); setTimeout(updateFit, 300); }
   }
   function setTheme(theme) {
     if (THEMES.indexOf(theme) < 0) return;
@@ -1306,7 +1362,6 @@
       var v = $('dlg-over').returnValue;
       $('dlg-over').returnValue = '';
       if (v === 'rematch') rematch();
-      else if (v === 'new') openNewGame();
     });
     $('btn-clear-records').addEventListener('click', function () {
       if (window.confirm('Delete all saved records? This can’t be undone.')) {
@@ -1350,6 +1405,9 @@
     // Re-check whether the game fits whenever the screen or the page's size changes.
     window.addEventListener('resize', updateFit);
     window.addEventListener('orientationchange', updateFit);
+    window.addEventListener('pageshow', updateFit);
+    window.addEventListener('load', function () { updateFit(); setTimeout(updateFit, 500); });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) updateFit(); });
     if (window.ResizeObserver) new ResizeObserver(updateFit).observe(document.body);
     if (!Store.available()) toast('This browser is blocking storage, so games won’t be saved.');
 

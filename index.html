@@ -36,6 +36,13 @@
         var prefs = JSON.parse((dev ? sessionStorage : localStorage).getItem('tenthousand.prefs.v1') || 'null');
         var theme = prefs && prefs.theme;
         if (/^(cozy-light|light|dark|starlight|doodle)$/.test(theme)) document.documentElement.setAttribute('data-theme', theme);
+        // Starlight's heading font: fetched straight away, so the headings show in it from the start.
+        if (theme === 'starlight') {
+          var font = document.createElement('link');
+          font.rel = 'preload'; font.as = 'font'; font.type = 'font/woff2'; font.crossOrigin = 'anonymous';
+          font.href = 'fonts/nunito-latin.woff2';
+          document.head.appendChild(font);
+        }
         // Light themes want dark status bar text in the installed iPhone app.
         if (/^(cozy-light|light|doodle)$/.test(theme)) {
           var bar = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
@@ -71,7 +78,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="css/style.css?v=30">
+  <link rel="stylesheet" href="css/style.css?v=31">
 </head>
 <body>
   <!-- The Starlight theme's moving sky: an aurora down each side (CSS), and twinkling and shooting stars and the moon drawn by js/sky.js (hidden in other themes) -->
@@ -377,15 +384,15 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="js/scoring.js?v=30"></script>
-  <script src="js/storage.js?v=30"></script>
-  <script src="js/game.js?v=30"></script>
-  <script src="js/ai.js?v=30"></script>
-  <script src="js/dice.js?v=30"></script>
-  <script src="sounds/sounds.js?v=30"></script>
-  <script src="js/sound.js?v=30"></script>
-  <script src="js/app.js?v=30"></script>
-  <script src="js/dev.js?v=30"></script>
-  <script src="js/sky.js?v=30"></script>
+  <script src="js/scoring.js?v=31"></script>
+  <script src="js/storage.js?v=31"></script>
+  <script src="js/game.js?v=31"></script>
+  <script src="js/ai.js?v=31"></script>
+  <script src="js/dice.js?v=31"></script>
+  <script src="sounds/sounds.js?v=31"></script>
+  <script src="js/sound.js?v=31"></script>
+  <script src="js/app.js?v=31"></script>
+  <script src="js/dev.js?v=31"></script>
+  <script src="js/sky.js?v=31"></script>
 </body>
 </html>

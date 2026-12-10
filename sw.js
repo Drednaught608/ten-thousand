@@ -13,7 +13,7 @@
  * VERSION is updated together with the ?v= links in index.html by
  * tools/bump-version.py; a new version starts a fresh cache and drops the old one.
  */
-var VERSION = '30';
+var VERSION = '31';
 var CACHE = 'tenthousand-' + VERSION;
 
 // Everything the game needs to start offline. (The MP3s are only a fallback, so
@@ -36,7 +36,8 @@ var SHELL = [
   'icons/icon-192.png',
   'icons/icon-512.png',
   'icons/apple-touch-icon.png',
-  'img/moon.png'
+  'img/moon.png',
+  'fonts/nunito-latin.woff2'
 ];
 
 self.addEventListener('install', function (event) {

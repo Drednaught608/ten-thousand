@@ -239,6 +239,18 @@ html, body { margin: 0; }
    yet (rare, mid-animation); without one that was bright white. */
 html { background-color: var(--bg); }
 
+/* Nunito, Starlight's soft, rounded headings (fonts/; SIL Open Font License, fonts/OFL.txt). Only
+   the Latin characters, in one file that covers every weight. Browsers only download it when a
+   Starlight page uses it; until then (or if it can't load) the fallbacks in --font-heading show. */
+@font-face {
+  font-family: "Nunito";
+  src: url("../fonts/nunito-latin.woff2") format("woff2");
+  font-weight: 200 1000;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 /* Hidden until the game has drawn its first screen (see index.html and js/app.js), then a
    quick fade in, so the half-built layout never flickers into view on start-up. */
 html.loading body { visibility: hidden; opacity: 0; }
@@ -317,7 +329,7 @@ html[data-theme="starlight"] {
   --text: #e8ecff;
   --muted: #a4acd8;
   --heading: var(--gold-2);
-  --font-heading: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+  --font-heading: "Nunito", ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;   /* soft and rounded */
   --gold: #a9b8ff;            /* moonlit periwinkle, softer than neon cyan */
   --gold-2: #c7d2ff;
   --green: #8fdcb8;
@@ -388,7 +400,7 @@ html[data-theme="starlight"] .brand h1::before {
   filter: blur(7px);
   pointer-events: none;
 }
-html[data-theme="starlight"] .topbar .topnav .btn { font-family: var(--font-heading); font-weight: 500; }   /* monospace, like the headings */
+html[data-theme="starlight"] .topbar .topnav .btn { font-family: var(--font-heading); font-weight: 600; }   /* rounded, like the headings */
 
 /* Starlight: a sky layer behind the page (index.html, hidden in other themes). js/sky.js draws it on
    a canvas: every star twinkles, and now and then a shooting star crosses, each from a random
@@ -999,7 +1011,7 @@ body::before {
 
 .status {
   /* Always room for two lines, at every size, so the message changing (and a long one wrapping:
-     a narrow window, a long name, Starlight's wide monospace) never moves the table up or down. */
+     a narrow window, a long name) never moves the table up or down. */
   min-height: calc(2.6em + 18px);
   display: flex;
   align-items: center;
@@ -1755,7 +1767,6 @@ select:focus, input[type=text]:focus { outline: 2px solid var(--gold); outline-o
   .stat .label { letter-spacing: .06em; }
   /* Status: smaller text, and always room for two lines, so selecting dice never moves the table. */
   .status { font-size: 1rem; min-height: calc(2.6em + 18px); }
-  html[data-theme="starlight"] .status { font-size: .88rem; }   /* monospace is wide: keep messages to two lines on narrow phones */
   /* Doodle's tilted cards, their second pencil line and their hard shadows reach a few pixels
      past each card. The row scrolls sideways (for many players), so anything past its edge made it
      scroll up and down a little too, and clipped the shadows: room inside the row for all of that,

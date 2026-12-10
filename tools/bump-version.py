@@ -45,7 +45,7 @@ def write(path, text):
 
 
 # The files the game ships (and browsers cache). A change to any of them needs a new version.
-SHIPPED = ['index.html', 'sw.js', 'manifest.webmanifest', 'css', 'js', 'sounds', 'icons', 'img']
+SHIPPED = ['index.html', 'sw.js', 'manifest.webmanifest', 'css', 'js', 'sounds', 'icons', 'img', 'fonts']
 
 
 def git(*args):

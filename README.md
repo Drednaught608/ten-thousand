@@ -21,6 +21,19 @@ Everything is plain HTML, CSS and JavaScript. There is no build step, no npm and
 
 Each game has 1–6 players, and any of them can be a computer. Name boxes start empty, with the name each player will get shown as a grey hint. People without a typed name get a number by their place among all the people (named or not, computers skipped): just "Player" if there's only one person, otherwise "Player 1", "Player 2" and so on ("Dev" in dev mode). So with "Michael" in the first box, an empty second person box is "Player 2". Computer players get a random name from a pool of six (Earl, Rick, June, Opal, Gus and Edna, one for each of the most players a game can have), never one another player already has. Leave a box empty to use its hint, or type a name, which is remembered for the next game. Ticking Computer swaps an empty box's hint between the two kinds; a typed name is left alone. Players take turns in the order of the boxes. To change it, drag a box up or down by its number, which carries a six-dot grip (mouse or finger), or focus the number and use the up and down arrow keys. You can also choose the target (2,500 / 5,000 / 10,000) and the opening minimum. How fast the computer plays is in Settings, for every game.
 
+## Local multiplayer
+
+Everyone on the same Wi-Fi can play together, each on their own phone (or computer). Open the menu and pick **Local multiplayer**:
+
+- **Host a game** opens a lobby. Everyone else on the Wi-Fi taps the game under **Games nearby** and appears in the host's list with their name. The host drags players into turn order (the same six-dot grip as New game), can add computers or extra players who share the host's phone, picks the target and opening minimum, and starts. Guests see the lobby and wait, and can change their own name.
+- **During the game** each person plays only on their own turn, on their own phone. The host's device runs the game: every roll, pick and bank goes through it and comes back to everyone, so each screen shows the dice tumbling, the chimes and the scores rolling up together. The computer players run on the host. A small pill in the header shows the connection ("3 here", "Reconnecting…").
+- **Phones going to the home screen** is normal: that player's card is marked *away*, and when it's their turn everyone sees "Waiting for Alex to come back…". After 45 seconds the host can let the computer play for them (**Computer plays for Alex**) until they're back. Coming back to the app reconnects by itself.
+- **Closing the app**: the game is saved on the host's device after every move. When the host opens the app again the game carries on, and guests reconnect on their own. A guest who comes back to a game that isn't running (the host's app is closed, or the game ended) is told so, with **Try again** or **Back to my game**.
+- **Continue later** (host's menu) pauses the game for everyone; the host resumes it from Local multiplayer, and the others rejoin it from Games nearby. **Leave multiplayer game** (a guest's menu) goes back to your own game. Your own game on each device is never touched by a multiplayer game.
+- When it's over, Rematch (host only) starts again with everyone in the same seats. Each device keeps the result in its own Records.
+
+How it works: there's no server of our own. To find each other, devices use the Wi-Fi's public address (every device on a home Wi-Fi shares the router's), which a free STUN server reports, the same kind every video call uses. From it come a private room name and an encryption key. Free public MQTT brokers then pass two kinds of short, encrypted messages in that room: the host's listing of its game, and the handshake that connects a guest to it. After that the devices talk directly over WebRTC, across the Wi-Fi, and the brokers play no part. So finding a game needs an internet connection, but the play itself stays on your Wi-Fi. Phones on mobile data, or behind a VPN, have a different address and won't see the game; everyone should be on the Wi-Fi. Local multiplayer needs the game opened from its web address (not from a file). In dev mode each tab is its own device (dev mode keeps its data per tab), so two `?dev` tabs can play each other for testing.
+
 ## Scoring
 
 | Combination | Points |
@@ -159,7 +172,9 @@ js/ai.js          computer player (TenK.AI)
 js/dice.js        3D dice and roll animation (TenK.Dice)
 sounds/sounds.js  the sound effects as base64 data (TenK.SoundData), generated
 js/sound.js       sound effect playback and volume (TenK.Sound)
-js/app.js         UI wiring, rendering, CPU turns
+js/app.js         UI wiring, rendering, CPU turns, local multiplayer screens
+js/mp.js          local multiplayer: host and guest, seats, moves, away and rejoining (TenK.MP)
+js/net.js         local multiplayer: finding each other (STUN, public MQTT brokers) and direct WebRTC links (TenK.Net)
 js/dev.js         dev tools for rigging rolls, and the dev menu for sounds, with ?dev (TenK.Dev)
 js/sky.js         the Starlight theme's twinkling starfield, shooting stars and moon (today's phase), drawn on canvases (TenK.Sky)
 sounds/           sound effect MP3 files and their credits

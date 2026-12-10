@@ -527,6 +527,65 @@ describe('dev mode storage', () => {
   eq('?dev=0 is normal mode', St.devMode, false);
 });
 
+// ---------------------------------------------------------------- Wi-Fi multiplayer rules
+
+describe('multiplayer rules', () => {
+  const local = fakeStorage();
+  const page = () => ({ location: { search: '' }, localStorage: local, sessionStorage: fakeStorage() });
+  let MP = load(['storage', 'mp'], page()).MP;
+
+  // Each device has an id that stays the same (so it gets its own seat back after a reload).
+  const id = MP.me();
+  eq('a device id is made', /^[a-z0-9]{6,24}$/.test(id), true);
+  MP = load(['storage', 'mp'], page()).MP;
+  eq('and kept', MP.me(), id);
+  const devTabA = load(['storage', 'mp'], { location: { search: '?dev' }, localStorage: local, sessionStorage: fakeStorage() }).MP.me();
+  const devTabB = load(['storage', 'mp'], { location: { search: '?dev' }, localStorage: local, sessionStorage: fakeStorage() }).MP.me();
+  eq('dev tabs are separate devices', [devTabA !== devTabB, devTabA !== id], [true, true]);
+
+  // A game with the host (h) playing seat 0, a guest (g) seat 1, and a computer.
+  const st = G.create({ players: [{ name: 'Hana' }, { name: 'Gus' }, { name: 'Opal', cpu: true }], target: 10000, entry: 0 });
+  st.mp = { hostId: 'h', owners: ['h', 'g', null], standIn: [] };
+  eq('owners', [MP.ownerOf(st, 0), MP.ownerOf(st, 1), MP.ownerOf(st, 2)], ['h', 'g', null]);
+  eq('seats of a device', [MP.seatsOf(st, 'g'), MP.seatsOf(st, 'nobody')], [[1], []]);
+  eq('the host may roll on its turn', MP.mayMove(st, 'h', { type: 'roll' }), true);
+  eq('a guest may not move on the host’s turn', MP.mayMove(st, 'g', { type: 'roll' }), false);
+  st.current = 1;
+  eq('a guest may move on its own turn', [MP.mayMove(st, 'g', { type: 'bank' }), MP.mayMove(st, 'g', { type: 'toggle', i: 3 })], [true, true]);
+  eq('but not on someone else’s behalf', MP.mayMove(st, 'h', { type: 'roll' }), false);
+  eq('no die outside 0-5', [MP.mayMove(st, 'g', { type: 'toggle', i: 6 }), MP.mayMove(st, 'g', { type: 'toggle', i: 1.5 })], [false, false]);
+  eq('no rigged dice from a guest', MP.mayMove(st, 'g', { type: 'roll', faces: [1, 1, 1] }), false);
+  eq('no computer-only or made-up moves', [MP.mayMove(st, 'g', { type: 'select', sel: [0] }), MP.mayMove(st, 'g', { type: 'win' }), MP.mayMove(st, 'g', null)], [false, false, false]);
+  st.mp.standIn[1] = true;
+  eq('the computer standing in: the seat is the computer’s', [MP.isCpuSeat(st, 1), MP.mayMove(st, 'g', { type: 'roll' })], [true, false]);
+  st.mp.standIn[1] = false;
+  st.current = 2;
+  eq('nobody moves for a computer player', [MP.isCpuSeat(st, 2), MP.mayMove(st, 'h', { type: 'roll' })], [true, false]);
+  st.current = 1;
+  st.over = true;
+  eq('nobody moves once it’s over', MP.mayMove(st, 'g', { type: 'roll' }), false);
+
+  // Updates are numbered: only newer ones count.
+  eq('newer updates', [MP.isNewer(null, 1), MP.isNewer(3, 4), MP.isNewer(4, 4), MP.isNewer(5, 4), MP.isNewer(1, 'x')], [true, true, false, false, false]);
+  // A listing goes stale when its host stops refreshing it.
+  eq('fresh listings', [MP.isFresh({ at: 1000 }, 50000), MP.isFresh({ at: 1000 }, 200000), MP.isFresh(null, 1)], [true, false, false]);
+
+  // The lobby: people join once (again is a rename), up to six; leaving keeps the computers.
+  const lobby = { players: [{ name: 'Hana', cpu: false, owner: 'h' }], target: 10000, entry: 750 };
+  eq('join', MP.lobbyJoin(lobby, 'g', 'Gus'), 'ok');
+  MP.lobbyJoin(lobby, 'g', 'Gussie');
+  eq('joining again renames', lobby.players.map(p => p.name), ['Hana', 'Gussie']);
+  lobby.players.push({ name: 'Opal', cpu: true, owner: null });
+  for (const d of ['a', 'b', 'c']) MP.lobbyJoin(lobby, d, d);
+  eq('six players', lobby.players.length, 6);
+  eq('a seventh is turned away', MP.lobbyJoin(lobby, 'z', 'Zed'), 'full');
+  MP.lobbyLeave(lobby, 'g');
+  eq('leaving', lobby.players.map(p => p.name), ['Hana', 'Opal', 'a', 'b', 'c']);
+  const s = MP.lobbySetup(lobby);
+  eq('the lobby starts a game', [s.setup.players.map(p => p.cpu), s.owners, s.setup.target, s.setup.entry],
+    [[false, true, false, false, false], ['h', null, 'a', 'b', 'c'], 10000, 750]);
+});
+
 // ---------------------------------------------------------------- sound start-up
 
 /**
@@ -654,6 +713,44 @@ function soundPage({ strict, muted, stored }) {
   eq('a moon twinkle plays', p.started.length, before + 1);
   const bundle = fs.readFileSync(path.join(__dirname, '..', 'sounds', 'sounds.js'), 'utf8');
   eq('all three twinkles are bundled', ['twinkle-1', 'twinkle-2', 'twinkle-3'].map(n => bundle.includes("'" + n + "': '")), [true, true, true]);
+
+  // ---------------------------------------------------------------- Wi-Fi network layer
+  section = 'network';
+  const Net = load(['net'], { crypto: require('crypto').webcrypto, location: { protocol: 'http:' } }).Net;
+  const M = Net._mqtt;
+  // MQTT's packet lengths: 7 bits a byte.
+  eq('lengths round-trip', [0, 127, 128, 16383, 16384, 2097151].map(n => M.decodeLength(M.encodeLength(n), 0).value),
+    [0, 127, 128, 16383, 16384, 2097151]);
+  eq('length sizes', [0, 127, 128, 16384].map(n => M.encodeLength(n).length), [1, 1, 2, 3]);
+  eq('a cut-off length waits for more', M.decodeLength([0x80], 0), null);
+  // A publish goes out and comes back the same, retained flag, UTF-8 topic, binary payload and all.
+  const payload = new Uint8Array([0, 1, 2, 250, 255]);
+  const pub = M.encodePublish('tenthousand/v1/ab/games/é', payload, true);
+  let got = new M.Parser().push(pub);
+  eq('publish round-trip', [got.length, got[0].type, got[0].topic, Array.from(got[0].payload), got[0].retain],
+    [1, 'publish', 'tenthousand/v1/ab/games/é', [0, 1, 2, 250, 255], true]);
+  // Several packets in one frame, and one packet split over frames.
+  const connack = new Uint8Array([0x20, 2, 0, 0]), pingresp = new Uint8Array([0xd0, 0]);
+  const both = new Uint8Array([...connack, ...pub, ...pingresp]);
+  eq('packets in one frame', new M.Parser().push(both).map(p => p.type), ['connack', 'publish', 'pingresp']);
+  const parser = new M.Parser();
+  const first = parser.push(both.subarray(0, 7)), rest = parser.push(both.subarray(7));
+  eq('a packet split across frames', [first.map(p => p.type), rest.map(p => p.type)], [['connack'], ['publish', 'pingresp']]);
+  eq('connect starts right', Array.from(M.encodeConnect({ clientId: 'x', will: { topic: 't', retain: true } }).subarray(0, 1)), [0x10]);
+  // Topic patterns.
+  eq('topic patterns', [M.topicMatches('games/+', 'games/abc'), M.topicMatches('games/+', 'games/a/b'),
+    M.topicMatches('#', 'a/b/c'), M.topicMatches('inbox/me', 'inbox/you'), M.topicMatches('games/+', 'games')],
+    [true, false, true, false, false]);
+  // Each Wi-Fi's room and key come from its public address: the same address, the same room.
+  const k1 = await Net.deriveKeys('203.0.113.7'), k1b = await Net.deriveKeys('203.0.113.7'), k2 = await Net.deriveKeys('198.51.100.2');
+  eq('same address, same room', [k1.id === k1b.id, k1.id.length, k1.topic === 'tenthousand/v1/' + k1.id], [true, 20, true]);
+  eq('another address, another room', k1.id === k2.id, false);
+  // Messages are sealed: only the same Wi-Fi's key opens them, and a changed one doesn't open.
+  const sealed = await Net.seal(k1.key, { hello: 'Gus', n: 3 });
+  eq('sealed and opened', await Net.open(k1b.key, sealed), { hello: 'Gus', n: 3 });
+  eq('another Wi-Fi can’t read it', await Net.open(k2.key, sealed), null);
+  const tampered = sealed.slice(); tampered[20] ^= 1;
+  eq('a changed message is refused', await Net.open(k1.key, tampered), null);
 
   console.log((failed ? failed + ' failed, ' : '') + passed + ' passed');
   process.exitCode = failed ? 1 : 0;

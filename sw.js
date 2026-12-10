@@ -13,7 +13,7 @@
  * VERSION is updated together with the ?v= links in index.html by
  * tools/bump-version.py; a new version starts a fresh cache and drops the old one.
  */
-var VERSION = '31';
+var VERSION = '32';
 var CACHE = 'tenthousand-' + VERSION;
 
 // Everything the game needs to start offline. (The MP3s are only a fallback, so
@@ -29,6 +29,8 @@ var SHELL = [
   'js/dice.js',
   'sounds/sounds.js',
   'js/sound.js',
+  'js/net.js',
+  'js/mp.js',
   'js/app.js',
   'js/dev.js',
   'js/sky.js',

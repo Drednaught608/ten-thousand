@@ -78,7 +78,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="css/style.css?v=31">
+  <link rel="stylesheet" href="css/style.css?v=32">
 </head>
 <body>
   <!-- The Starlight theme's moving sky: an aurora down each side (CSS), and twinkling and shooting stars and the moon drawn by js/sky.js (hidden in other themes) -->
@@ -89,6 +89,8 @@
       <h1>Ten Thousand</h1>    </div>
     <!-- Two controls: the volume, and one menu for everything else (a dropdown at every size). -->
     <div class="top-actions">
+      <!-- In a local multiplayer game: how it's connected ("3 here", "Reconnecting…"). js/app.js -->
+      <span id="wifi-pill" class="wifi-pill" role="status" hidden></span>
       <button type="button" class="btn small ghost icon-btn volume-btn" id="btn-sound" data-level="3" aria-label="Volume: high. Click to lower." title="Volume: high">
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/>
@@ -107,6 +109,10 @@
       </button>
       <nav class="topnav" id="topnav" aria-label="Menu">
         <button type="button" class="btn small ghost" id="btn-new"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>New game</button>
+        <button type="button" class="btn small ghost" id="btn-wifi"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.5 9.5a11 11 0 0 1 15 0M7.5 12.8a6.5 6.5 0 0 1 9 0M10.5 16a2 2 0 0 1 3 0M12 19h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Local multiplayer</button>
+        <!-- In a local multiplayer game: the host can stop for now; a guest can leave. -->
+        <button type="button" class="btn small ghost" id="btn-wifi-pause" hidden><svg class="mi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 6v12M15 6v12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Continue later</button>
+        <button type="button" class="btn small ghost" id="btn-wifi-leave" hidden><svg class="mi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 5h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-4M10 8l-4 4 4 4M6 12h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Leave multiplayer game</button>
         <hr class="menu-sep">
         <!-- Phones only: these live in the side panels on wider screens. -->
         <button type="button" class="btn small ghost menu-only" id="btn-log"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Game log</button>
@@ -144,6 +150,12 @@
 
     <section class="play" aria-label="Dice table">
       <div id="status" class="status" aria-live="polite"></div>
+      <!-- Multiplayer host: someone's been away on their turn for a while. -->
+      <div id="wifi-bar" class="wifi-bar" hidden>
+        <span id="wifi-bar-text"></span>
+        <button type="button" class="btn small" id="wifi-standin">Computer plays for them</button>
+        <button type="button" class="btn small ghost" id="wifi-wait">Keep waiting</button>
+      </div>
 
       <div class="turn-summary">
         <div class="stat"><span class="label">Turn</span><span id="turn-points" class="value">0</span></div>
@@ -314,6 +326,73 @@
     </form>
   </dialog>
 
+  <!-- Local multiplayer: games nearby (on the same Wi-Fi), or host one. js/app.js, js/mp.js -->
+  <dialog id="dlg-wifi" class="dialog">
+    <form method="dialog">
+      <h2>Local multiplayer</h2>
+      <p class="muted small-text">Everyone on the same Wi-Fi, each on their own phone.</p>
+      <label class="wifi-name-label">Your name
+        <input type="text" id="wifi-name" maxlength="20" autocomplete="nickname">
+      </label>
+      <h3 class="wifi-heading">Games nearby</h3>
+      <div id="wifi-games" class="wifi-games"></div>
+      <p id="wifi-note" class="muted small-text wifi-note" aria-live="polite"></p>
+      <button type="button" class="btn wifi-resume" id="wifi-resume" hidden></button>
+      <div class="dialog-actions">
+        <button type="submit" class="btn ghost" value="close">Close</button>
+        <button type="button" class="btn primary" id="wifi-host">Host a game</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- A multiplayer game's lobby: the host arranges the players; guests wait for the start. -->
+  <dialog id="dlg-lobby" class="dialog">
+    <form method="dialog">
+      <h2 id="lobby-title">Your multiplayer game</h2>
+      <p id="lobby-note" class="muted small-text"></p>
+      <div class="field-row" id="lobby-settings">
+        <label>Play to
+          <select id="lobby-target">
+            <option value="2500">2,500</option>
+            <option value="5000">5,000</option>
+            <option value="10000">10,000</option>
+          </select>
+        </label>
+        <label>Opening minimum
+          <select id="lobby-entry">
+            <option value="0">None</option>
+            <option value="350">350</option>
+            <option value="500">500</option>
+            <option value="750">750</option>
+            <option value="1000">1,000</option>
+          </select>
+        </label>
+      </div>
+      <p id="lobby-rules" class="muted small-text" hidden></p>
+      <div id="lobby-players" class="ng-players lobby-players"></div>
+      <div id="lobby-host-tools" class="lobby-tools">
+        <button type="button" class="btn small ghost" id="lobby-add-cpu">Add computer</button>
+        <button type="button" class="btn small ghost" id="lobby-add-me">Add player on this phone</button>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="btn ghost" id="lobby-cancel">Cancel</button>
+        <button type="button" class="btn primary" id="lobby-start">Start game</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Coming back to a multiplayer game that isn't there. -->
+  <dialog id="dlg-rejoin" class="dialog">
+    <form method="dialog">
+      <h2>Couldn’t rejoin the game</h2>
+      <p id="rejoin-text" class="muted"></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn ghost" id="rejoin-back">Back to my game</button>
+        <button type="button" class="btn primary" id="rejoin-retry">Try again</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- Settings -->
   <dialog id="dlg-settings" class="dialog">
     <form method="dialog">
@@ -384,15 +463,17 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="js/scoring.js?v=31"></script>
-  <script src="js/storage.js?v=31"></script>
-  <script src="js/game.js?v=31"></script>
-  <script src="js/ai.js?v=31"></script>
-  <script src="js/dice.js?v=31"></script>
-  <script src="sounds/sounds.js?v=31"></script>
-  <script src="js/sound.js?v=31"></script>
-  <script src="js/app.js?v=31"></script>
-  <script src="js/dev.js?v=31"></script>
-  <script src="js/sky.js?v=31"></script>
+  <script src="js/scoring.js?v=32"></script>
+  <script src="js/storage.js?v=32"></script>
+  <script src="js/game.js?v=32"></script>
+  <script src="js/ai.js?v=32"></script>
+  <script src="js/dice.js?v=32"></script>
+  <script src="sounds/sounds.js?v=32"></script>
+  <script src="js/sound.js?v=32"></script>
+  <script src="js/net.js?v=32"></script>
+  <script src="js/mp.js?v=32"></script>
+  <script src="js/app.js?v=32"></script>
+  <script src="js/dev.js?v=32"></script>
+  <script src="js/sky.js?v=32"></script>
 </body>
 </html>

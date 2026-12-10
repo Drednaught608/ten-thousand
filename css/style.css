@@ -1608,6 +1608,58 @@ select:focus, input[type=text]:focus { outline: 2px solid var(--gold); outline-o
 .ng-cpu { display: flex; align-items: center; gap: 6px; font-size: .88rem; color: var(--muted); cursor: pointer; user-select: none; }
 .ng-cpu input { width: 17px; height: 17px; accent-color: var(--gold); }
 
+/* ---------------------------------------------------------------- Wi-Fi games (js/app.js, js/mp.js) */
+
+/* The header pill in a Wi-Fi game: how it's connected. */
+.wifi-pill {
+  font: 600 .72rem/1 var(--font-heading); letter-spacing: .02em;
+  color: var(--gold-2); background: var(--panel-2); border: 1px solid var(--line);
+  border-radius: 999px; padding: 5px 9px; margin-right: 4px; white-space: nowrap;
+}
+.wifi-pill.busy { color: var(--muted); }
+.wifi-pill.bad { color: var(--bad); border-color: rgba(224, 82, 74, .45); }
+.wifi-pill[hidden] { display: none; }
+
+/* Play on Wi-Fi: the games nearby, as big tappable cards. */
+.wifi-name-label { display: flex; flex-direction: column; gap: 4px; font-size: .8rem; color: var(--muted); margin: 4px 0 14px; }
+.wifi-heading { font-size: .95rem; margin: 0 0 8px; }
+.wifi-games { display: grid; gap: 8px; }
+.wifi-games:empty { display: none; }
+.wifi-game {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: 100%;
+  text-align: left; font: inherit; color: var(--text); cursor: pointer;
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px;
+}
+.wifi-game:hover, .wifi-game:focus-visible { border-color: var(--gold); outline: none; box-shadow: 0 0 0 1px var(--gold); }
+.wifi-game-name { font: 700 1rem var(--font-heading); color: var(--gold-2); }
+.wifi-game-sub { font-size: .8rem; color: var(--muted); }
+.wifi-note { margin: 10px 0 0; min-height: 1.3em; }
+.wifi-resume { width: 100%; margin-top: 12px; }
+.wifi-resume[hidden] { display: none; }
+
+/* The lobby: the new-game rows, with a tag for whose phone each player is on. */
+.lobby-row, .reorderable .lobby-row { grid-template-columns: 40px minmax(0, 1fr) auto auto; }
+.lobby-players:not(.reorderable) .lobby-row { grid-template-columns: 26px minmax(0, 1fr) auto auto; }
+.lobby-name { padding: 6px 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lobby-tag { font-size: .75rem; color: var(--muted); white-space: nowrap; }
+.lobby-tag.cpu { color: var(--badge-fg); }
+.lobby-remove { padding: 2px 9px; font-size: 1rem; line-height: 1; }
+.lobby-tools { display: flex; gap: 8px; flex-wrap: wrap; margin: -4px 0 6px; }
+.lobby-tools[hidden], #lobby-settings[hidden] { display: none; }
+
+/* A Wi-Fi game's players: who's on this phone, and who's away (their app's in the background). */
+.badge.you-badge { background: var(--current-bg, var(--panel-2)); color: var(--gold-2); }
+.badge.away-badge { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); font-weight: 600; }
+.player.away .player-name, .player.away .player-score { opacity: .6; }
+.status.waiting { color: var(--muted); }
+
+/* Host: someone's been away on their turn for a while. */
+.wifi-bar {
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px;
+  margin: 6px 0 0; font-size: .85rem; color: var(--muted);
+}
+.wifi-bar[hidden] { display: none; }
+
 .over-list { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 8px; }
 .over-list li {
   display: grid;

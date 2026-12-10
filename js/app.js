@@ -7,6 +7,7 @@
   'use strict';
 
   var S = TenK.Scoring, G = TenK.Game, Store = TenK.Storage, Dice = TenK.Dice, AI = TenK.AI, Sound = TenK.Sound;
+  var MP = TenK.MP;   // Wi-Fi multiplayer (js/mp.js)
   var CPU_DELAY = { relaxed: 1400, normal: 900, fast: 420 };
   var cpuSpeed = 'normal';   // a setting for every game (Settings), not part of a game
   var fmt = G.fmt;
@@ -39,8 +40,14 @@
     return Math.random();
   }
 
-  function isHumanTurn() { return !!state && !state.over && !G.current(state).cpu; }
-  function canInteract() { return isHumanTurn() && !animating && !holding; }
+  /** Whether the computer plays a seat: a computer player, or (Wi-Fi) standing in for someone away. */
+  function isCpuSeat(i) { return MP.isCpuSeat(state, i); }
+  function isHumanTurn() { return !!state && !state.over && !isCpuSeat(state.current); }
+  /** In a multiplayer game, whether the player whose turn it is plays on this device. */
+  function myTurn() { return !state || !state.mp || MP.ownerOf(state, state.current) === MP.me(); }
+  function canInteract() {
+    return isHumanTurn() && myTurn() && !animating && !holding && !(MP.isGuest() && !MP.connected());
+  }
   function dialogOpen() { return !!document.querySelector('dialog[open]'); }
 
   // ---------------------------------------------------------------- persistence
@@ -66,6 +73,9 @@
   function persist() {
     if (!state) return;
     state.stamp = Date.now().toString(36) + '.' + Math.floor(rng() * 2176782336).toString(36);
+    // A multiplayer game is saved by js/mp.js instead (the host after every move, and each guest keeps
+    // a copy), apart from your own game on this device, which waits untouched for you to leave.
+    if (state.mp) return;
     // Saving is silent. The only time it says anything is if saving stops working partway
     // through a game (storage full, say): one message then, not one per move.
     var ok = Store.saveSession(state);
@@ -80,6 +90,7 @@
    */
   function syncFromSave() {
     if (!saveOk) return false;   // our own saves aren't landing: don't swap our game for an old one
+    if (state && state.mp) return false;   // a multiplayer game isn't shared between tabs
     var saved = Store.loadSession();
     if (!G.supersedes(saved, state)) return false;
     try { G.repair(saved); } catch (e) { return false; }
@@ -168,6 +179,7 @@
     if (TenK.Dev && TenK.Dev.renderRigs) TenK.Dev.renderRigs();   // the dev roll buttons (?dev)
     renderLog();
     renderBanner();
+    renderWifi();
     updateFit();
     return duration;
   }
@@ -286,7 +298,18 @@
 
       var top = h('div', 'player-top');
       var name = h('span', 'player-name', p.name);
-      if (p.cpu) name.appendChild(h('span', 'badge', 'CPU'));
+      if (p.cpu || MP.isStandIn(state, i)) name.appendChild(h('span', 'badge', 'CPU'));
+      // Wi-Fi: which players are on this phone, and who's away (the app's in the background).
+      if (state.mp) {
+        var owner = MP.ownerOf(state, i);
+        if (owner && owner === MP.me() && state.mp.owners.some(function (o) { return o && o !== owner; })) {
+          name.appendChild(h('span', 'badge you-badge', 'You'));
+        }
+        if (owner && MP.presence()[owner] === 'away' && owner !== MP.me()) {
+          li.classList.add('away');
+          name.appendChild(h('span', 'badge away-badge', 'away'));
+        }
+      }
       top.appendChild(name);
       var score = h('span', 'player-score');
       top.appendChild(score);
@@ -413,6 +436,9 @@
     var msg;
     var who = p.name;
     var prefix = state.finalRound && !state.over ? 'Final round: ' : '';
+    var cpu = isCpuSeat(state.current);
+    var elsewhere = !cpu && !myTurn();   // Wi-Fi: someone else's turn, on their phone
+    var wait = waitingText();
 
     if (state.over) {
       var names = state.winners.map(function (i) { return state.players[i].name; });
@@ -423,14 +449,19 @@
       msg = 'Final round! Everyone else gets one more turn.';
     } else if (animating) {
       msg = who + ' is rolling…';
+    } else if (wait) {
+      msg = wait;
+      cls += ' waiting';
     } else if (t.phase === 'ready') {
-      msg = prefix + (p.cpu ? who + ' is up.' : G.possessive(who) + ' turn. Roll the dice!');
+      msg = prefix + (cpu || elsewhere ? who + ' is up.' : G.possessive(who) + ' turn. Roll the dice!');
     } else if (t.phase === 'bust') {
       msg = 'Bust! No scoring dice' + (t.points ? ', so ' + fmt(t.points) + ' points are lost.' : '.') +
-        (p.cpu ? '' : ' Pass the dice.');
+        (cpu || elsewhere ? '' : ' Pass the dice.');
       cls += ' bad';
-    } else if (p.cpu) {
+    } else if (cpu) {
       msg = prefix + who + ' is thinking…';
+    } else if (elsewhere) {
+      msg = prefix + who + ' is picking dice…';
     } else if (sel.empty && G.allPointers(state)) {
       msg = prefix + 'All pointers! Roll all six again' +
         (G.bankInfo(state).ok ? ' or bank ' + fmt(t.points + k.score) : '') + '.';
@@ -554,19 +585,85 @@
 
   // ---------------------------------------------------------------- actions
 
-  /**
-   * Roll the dice (keeping the selected or scoring ones first). In dev mode (?dev) the faces can
-   * be chosen: `forced` from a dev roll button under the controls, or else whatever the dev menu
-   * has set for the next roll.
+  /*
+   * Every change to a game is a move, made in two parts:
+   *
+   *  - applyMove(move) changes the game by the rules (TenK.Game) and returns what happened (an
+   *    "event"), or null if the move isn't allowed right now. Nothing on screen changes.
+   *  - present(event) shows it: the dice tumbling, sounds, banners, the score toast, saving, the
+   *    results screen, and the computer's next move.
+   *
+   * Played on one device the two always go together (move() below). Kept apart so that in a
+   * multiplayer game the device running the game can apply a move and send the event to the others,
+   * whose screens then present it exactly as if it had happened there. Events are plain data.
+   *
+   * Moves: { type: 'roll', faces? } (faces: dev mode's chosen dice), { type: 'bank' },
+   * { type: 'pass' } (after a bust), { type: 'toggle', i } (pick or unpick a die),
+   * { type: 'select', sel } (the computer's whole choice at once).
    */
-  function doRoll(forced) {
-    if (!G.canRoll(state)) return;
-    logShownUpTo = state.log.length;
-    var n = G.nextRollCount(state);
-    var faces = forced ? forced.slice(0, n) : TenK.Dev ? TenK.Dev.takeRoll(n) : null;
-    var res = G.roll(state, faces ? riggedRng(faces) : rng);
-    if (!res) return;
-    if (faces) state.rigged = true;   // a dev game: kept out of the records
+  function applyMove(m) {
+    if (!state || state.over) return null;
+    if (m.type === 'roll') {
+      if (!G.canRoll(state)) return null;
+      var logBefore = state.log.length;
+      var n = G.nextRollCount(state);
+      // In dev mode (?dev) the faces can be chosen: from a dev roll button under the controls,
+      // or else whatever the dev menu has set for the next roll.
+      var faces = m.faces ? m.faces.slice(0, n) : TenK.Dev ? TenK.Dev.takeRoll(n) : null;
+      var res = G.roll(state, faces ? riggedRng(faces) : rng);
+      if (!res) return null;
+      if (faces) state.rigged = true;   // a dev game: kept out of the records
+      return { type: 'roll', res: res, logBefore: logBefore };
+    }
+    if (m.type === 'bank') {
+      var banked = G.bank(state);
+      return banked ? { type: 'bank', res: banked } : null;
+    }
+    if (m.type === 'pass') return G.endBust(state) ? { type: 'pass' } : null;
+    if (m.type === 'toggle') return G.toggle(state, m.i) ? { type: 'select' } : null;
+    if (m.type === 'select') { G.setSelection(state, m.sel); return { type: 'select' }; }
+    return null;
+  }
+
+  /** Show a move that's been applied (see applyMove). */
+  function present(ev) {
+    if (ev.type === 'roll') presentRoll(ev);
+    else if (ev.type === 'bank') presentBank(ev.res);
+    else if (ev.type === 'pass') presentPass();
+    else if (ev.type === 'select') { persist(); render(); }
+  }
+
+  /**
+   * Apply a move and show it. Returns false when it wasn't allowed. In a multiplayer game a guest sends
+   * it to the host instead, which plays it and sends the result back (see receiveUpdate); the
+   * host sends every move it plays to the guests.
+   */
+  var sentMove = false, sentTimer = null;
+  function move(m) {
+    if (state && state.mp && MP.isGuest()) {
+      if (sentMove) return false;   // one at a time: the next waits for the host's answer
+      if (!MP.sendMove(m)) return false;
+      sentMove = true;
+      clearTimeout(sentTimer);
+      sentTimer = setTimeout(function () { sentMove = false; }, 2500);   // no answer: let them try again
+      return true;
+    }
+    var ev = applyMove(m);
+    if (!ev) return false;
+    present(ev);
+    if (state.mp && MP.isHost()) MP.broadcast(state, ev);
+    return true;
+  }
+
+  /**
+   * Roll the dice (keeping the selected or scoring ones first). `forced`: dev mode's chosen
+   * faces from a dev roll button.
+   */
+  function doRoll(forced) { move({ type: 'roll', faces: forced }); }
+
+  function presentRoll(ev) {
+    var res = ev.res;
+    logShownUpTo = ev.logBefore;   // the log waits for the dice to land: no spoilers
     Sound.play('roll-' + state.turn.dice.length);
     persist();          // saved before the dice even start moving: a reload shows these same dice
     animating = true;
@@ -582,6 +679,7 @@
       if (res.bust) Sound.play('bust');
       else celebrate(state.turn.dice, res.allPointers);
       scheduleCpu();
+      drainRemote();   // a Wi-Fi guest: the next move from the host, if it came while the dice rolled
     }, duration);
   }
 
@@ -676,9 +774,9 @@
     return null;
   }
 
-  function doBank() {
-    var res = G.bank(state);
-    if (!res) return;
+  function doBank() { move({ type: 'bank' }); }
+
+  function presentBank(res) {
     toast(res.player + ' banked ' + fmt(res.banked) + '.');
     if (!state.over) Sound.play('pass');
     if (res.finalTriggered && !state.over) holdForBanner('Final round!', 'final', 1900);
@@ -697,6 +795,7 @@
       holding = false;
       render();
       scheduleCpu();
+      drainRemote();
     }, ms);
   }
 
@@ -730,8 +829,9 @@
     return began < buttonsChanged + (touch ? SETTLE_TOUCH : SETTLE_MOUSE);
   }
 
-  function doEndBust() {
-    if (!G.endBust(state)) return;
+  function doEndBust() { move({ type: 'pass' }); }
+
+  function presentPass() {
     if (!state.over) Sound.play('pass');
     afterTurnChange();
   }
@@ -778,7 +878,7 @@
 
   function toggleDie(i) {
     if (syncFromSave()) return;
-    if (canInteract() && G.toggle(state, i)) { persist(); render(); }
+    if (canInteract()) move({ type: 'toggle', i: i });
   }
 
   // ---------------------------------------------------------------- CPU
@@ -792,19 +892,21 @@
   function scheduleCpu(delay) {
     clearTimeout(cpuTimer);
     cpuTimer = null;
-    if (!state || state.over || animating || holding || !G.current(state).cpu) return;
+    if (!state || state.over || animating || holding || !isCpuSeat(state.current)) return;
+    if (MP.isGuest()) return;   // in a multiplayer game the host's device plays the computer's turns
     var d = delay != null ? delay : (CPU_DELAY[cpuSpeed] || CPU_DELAY.normal);
     cpuTimer = setTimeout(cpuStep, d);
   }
 
   function cpuStep() {
     cpuTimer = null;
-    if (!state || state.over || animating || holding || !G.current(state).cpu) return;
+    if (!state || state.over || animating || holding || !isCpuSeat(state.current)) return;
+    if (MP.isGuest()) return;
     // Paused while the page isn't on screen (another tab, the phone's home screen): the computer
     // carries on when you come back, so you never miss its turn. It also means two open tabs
     // can't both play the computer's turn.
     if (document.hidden) return;
-    if ($('dlg-new').open || $('dlg-dev').open) { scheduleCpu(); return; }  // pause while a setup dialog is open
+    if ($('dlg-new').open || $('dlg-dev').open || $('dlg-lobby').open) { scheduleCpu(); return; }  // pause while a setup dialog is open
     if (syncFromSave()) return;
     var t = state.turn;
     if (t.phase === 'ready') { doRoll(); return; }
@@ -813,9 +915,7 @@
       var d = AI.decide(state);
       var wanted = d.selected.slice().sort(function (a, b) { return a - b; });
       if (!sameSet(wanted, t.selected)) {
-        G.setSelection(state, wanted);   // show the choice first, act on the next step
-        persist();
-        render();
+        move({ type: 'select', sel: wanted });   // show the choice first, act on the next step
         scheduleCpu();
         return;
       }
@@ -1005,8 +1105,9 @@
    * others, or focus the number and press the up and down arrow keys. While dragging, the row
    * follows the pointer and the others slide out of its way; it drops into the gap on release.
    */
-  function bindRowDrag(handle, row) {
+  function bindRowDrag(handle, row, moved) {
     var drag = null;
+    var after = moved || renumberRows;   // the new-game list renumbers; the Wi-Fi lobby shares the order
 
     // Slide the other rows from where they were to where they are now.
     function slideOthers(before) {
@@ -1067,7 +1168,7 @@
       drag = null;
       row.classList.remove('dragging');
       row.style.transform = '';        // settles into its place (css transition)
-      renumberRows();
+      after();
     }
     handle.addEventListener('pointerup', drop);
     handle.addEventListener('pointercancel', drop);
@@ -1082,7 +1183,7 @@
       var before = positions();
       row.parentNode.insertBefore(row, up ? other : other.nextElementSibling);
       slideOthers(before);
-      renumberRows();
+      after();
       handle.focus();
     });
   }
@@ -1153,10 +1254,12 @@
 
   /** Rematch: straight into a new game with the same players and settings, no setup screen. */
   function rematch() {
+    if (state && state.mp && MP.isHost()) { startWifiGame(currentSetup(), state.mp.owners); return; }
     startGame(currentSetup());
   }
 
   function startGame(setup) {
+    leaveWifi();   // a game on this device ends any multiplayer game (for everyone, if this is the host)
     Store.saveSettings(setup);
     resetPlay();
     state = G.create(setup);
@@ -1170,6 +1273,8 @@
 
   /** The results popup. `again`: brought back up with the Results button, so no fanfare. */
   function showGameOver(again) {
+    var rematchBtn = document.querySelector('#dlg-over button[value=rematch]');
+    if (rematchBtn) rematchBtn.hidden = !!(state && state.mp && !MP.isHost());
     var ranked = state.players.map(function (p, i) { return { p: p, i: i }; })
       .sort(function (a, b) { return b.p.score - a.p.score; });
     var names = state.winners.map(function (i) { return state.players[i].name; });
@@ -1331,6 +1436,532 @@
 
   function closeDialogs() {
     Array.prototype.forEach.call(document.querySelectorAll('dialog[open]'), function (d) { d.close(); });
+  }
+
+  // ---------------------------------------------------------------- local multiplayer
+
+  /*
+   * Playing on the same Wi-Fi, each person on their own phone (js/mp.js for how; js/net.js for
+   * finding each other). The device that hosts runs the game as usual and sends each move to the
+   * others; a guest's screen plays those moves back as they come (dice tumbling, chimes, toasts),
+   * one after another, and sends its own moves to the host. Your own game on this device is left
+   * alone and comes back when you leave the multiplayer game.
+   */
+  var remoteQueue = [];       // guest: moves from the host still to show (they wait for the dice to land)
+  var wifiStatus = 'idle';    // from js/mp.js: searching, hosting, connected, host-away, rejoining...
+  var stopWatching = null;    // stops the Nearby list
+  var awaySince = null, awaySeat = -1, awayAsked = false;   // host: an away player's turn, waiting
+  var AWAY_ASK_MS = 45000;    // how long the host waits before offering the computer as a stand-in
+  var wakeLock = null;
+
+  function hostName() {
+    var s = MP.saved();
+    return (s && s.hostName) || 'The host';
+  }
+
+  /** The status line while a multiplayer game waits on someone who's away ('' when it isn't waiting). */
+  function waitingText() {
+    if (!state || !state.mp || state.over) return '';
+    if (MP.isGuest() && !MP.connected()) {
+      return wifiStatus === 'rejoining' || wifiStatus === 'connecting'
+        ? 'Reconnecting to ' + G.possessive(hostName()) + ' game…'
+        : 'Waiting for ' + hostName() + ' to come back…';
+    }
+    var owner = MP.ownerOf(state, state.current);
+    if (!owner || isCpuSeat(state.current)) return '';
+    if (MP.presence()[owner] === 'away' && owner !== MP.me()) {
+      return 'Waiting for ' + G.current(state).name + ' to come back…';
+    }
+    return '';
+  }
+
+  /** Leave any multiplayer game: the host ends it for everyone; a guest just leaves. */
+  function leaveWifi() {
+    remoteQueue = [];
+    if (MP.isHost()) MP.end();
+    else if (MP.isGuest()) MP.leave();
+    releaseWake();
+  }
+
+  /** Host: start the game from the lobby (or a rematch), with the same people on the same seats. */
+  function startWifiGame(setup, owners) {
+    var seen = {};
+    setup.players.forEach(function (p) {   // two "Player"s become "Player" and "Player 2"
+      var base = p.name || 'Player', name = base, n = 2;
+      while (seen[name.toLowerCase()]) name = base + ' ' + (n++);
+      seen[name.toLowerCase()] = true;
+      p.name = name;
+    });
+    resetPlay();
+    state = G.create(setup);
+    state.mp = { hostId: MP.me(), owners: owners.slice(), standIn: [] };
+    closeDialogs();
+    render();
+    Sound.play('pass');
+    MP.broadcast(state, { type: 'start' });
+    keepAwake();
+    scheduleCpu();
+  }
+
+  /** Back to your own game on this device (after leaving, or the host stopping), with a message. */
+  function restoreLocal(msg) {
+    remoteQueue = [];
+    releaseWake();
+    resetPlay();
+    var saved = Store.loadSession();
+    state = null;
+    if (G.isValid(saved)) {
+      try { G.repair(saved); state = saved; } catch (e) { state = null; }
+    }
+    render();
+    renderWifi();
+    if (msg) toast(msg);
+    if (state && !state.over) scheduleCpu(1200);
+  }
+
+  /** Guest: a move (or the whole game) from the host. Shown in order, each after the last has landed. */
+  function receiveUpdate(st, ev) {
+    remoteQueue.push({ st: st, ev: ev });
+    drainRemote();
+  }
+  function drainRemote() {
+    while (remoteQueue.length && !animating && !holding) {
+      var u = remoteQueue.shift();
+      showRemote(u.st, u.ev);
+    }
+  }
+  function showRemote(st, ev) {
+    sentMove = false;
+    clearTimeout(sentTimer);
+    var sameGame = state && state.mp && state.id === st.id;
+    if (!sameGame || !ev || ev.type === 'start') {
+      // A new game, or a change that isn't a move (someone's away, the computer standing in):
+      // take it as it is.
+      resetPlay();
+      state = st;
+      if (!sameGame || (ev && ev.type === 'start')) {
+        Array.prototype.forEach.call(document.querySelectorAll('#dlg-lobby[open], #dlg-wifi[open], #dlg-over[open], #dlg-rejoin[open]'),
+          function (d) { d.close(); });
+        if (ev && ev.type === 'start') Sound.play('pass');
+        keepAwake();
+      }
+      recordIfOver();
+      render();
+      renderWifi();
+      return;
+    }
+    state = st;
+    present(ev);
+  }
+
+  /** Back in the game after reconnecting: the host's game as it is now, no replaying. */
+  function adoptWifi(st) {
+    remoteQueue = [];
+    sentMove = false;
+    resetPlay();
+    state = st;
+    Array.prototype.forEach.call(document.querySelectorAll('#dlg-lobby[open], #dlg-wifi[open], #dlg-rejoin[open]'),
+      function (d) { d.close(); });
+    recordIfOver();
+    render();
+    renderWifi();
+    keepAwake();
+  }
+
+  /** Host: a guest's move. Played if it's theirs to make, now. */
+  function onGuestMove(from, m) {
+    if (!state || !state.mp || animating || holding || !MP.isHost()) return;
+    if (!MP.mayMove(state, from, m)) return;
+    move(m);
+  }
+
+  /**
+   * Host: someone away on their turn. After a while the host can let the computer play for them
+   * until they're back (it hands back the moment they return), or keep waiting.
+   */
+  function checkAwayTurn() {
+    var bar = $('wifi-bar');
+    if (!state || !state.mp || !MP.isHost() || state.over) { bar.hidden = true; awaySince = null; return; }
+    var owner = MP.ownerOf(state, state.current);
+    var away = owner && owner !== MP.me() && MP.presence()[owner] === 'away' && !MP.isStandIn(state, state.current);
+    if (!away) { bar.hidden = true; awaySince = null; awayAsked = false; return; }
+    if (awaySeat !== state.current || awaySince === null) { awaySeat = state.current; awaySince = Date.now(); awayAsked = false; }
+    if (!awayAsked && Date.now() - awaySince >= AWAY_ASK_MS) {
+      var name = G.current(state).name;
+      $('wifi-bar-text').textContent = name + ' is away.';
+      $('wifi-standin').textContent = 'Computer plays for ' + name;
+      bar.hidden = false;
+    }
+  }
+
+  /** Host: someone's back. If the computer was standing in for them, they take their seat back. */
+  function onPresence(p) {
+    if (state && state.mp && MP.isHost() && state.mp.standIn) {
+      var changed = false;
+      state.mp.owners.forEach(function (o, i) {
+        if (o && state.mp.standIn[i] && p[o] === 'here') { state.mp.standIn[i] = false; changed = true; }
+      });
+      if (changed && !animating && !holding) MP.broadcast(state, null);
+    }
+    render();
+    renderWifi();
+    checkAwayTurn();
+  }
+
+  /** The header pill and the Wi-Fi menu items. */
+  function renderWifi() {
+    var pill = $('wifi-pill'), inGame = !!(state && state.mp) || !!MP.role();
+    pill.hidden = !inGame;
+    $('btn-wifi-pause').hidden = !(MP.isHost() && state && state.mp && !state.over);
+    $('btn-wifi-leave').hidden = !MP.isGuest() && !(state && state.mp && !MP.role());
+    if (!inGame) return;
+    var text = 'Connected', cls = 'wifi-pill';
+    if (MP.isHost()) {
+      var here = 0, p = MP.presence(), seen = {};
+      ((state && state.mp && state.mp.owners) || []).forEach(function (o) {
+        if (o && !seen[o]) { seen[o] = true; if (o === MP.me() || p[o] === 'here') here++; }
+      });
+      text = here > 1 ? here + ' here' : 'Only you here';
+      if (wifiStatus === 'offline') { text = 'Offline'; cls += ' bad'; }
+    } else if (MP.isGuest()) {
+      if (MP.connected()) text = 'Connected';
+      else if (wifiStatus === 'rejoin-failed' || wifiStatus === 'host-away') { text = 'Host away'; cls += ' bad'; }
+      else { text = 'Reconnecting…'; cls += ' busy'; }
+    }
+    pill.textContent = text;
+    pill.className = cls;
+  }
+
+  // The screen staying on during a multiplayer game: a phone going to sleep is the commonest way to
+  // drop out. Where the browser allows it (and only while the page is on screen).
+  function keepAwake() {
+    if (!navigator.wakeLock || wakeLock || document.hidden || !state || !state.mp) return;
+    navigator.wakeLock.request('screen').then(function (l) {
+      wakeLock = l;
+      l.addEventListener('release', function () { if (wakeLock === l) wakeLock = null; });
+    }).catch(function () { /* not allowed now (battery saver, say): no matter */ });
+  }
+  function releaseWake() {
+    if (wakeLock) { try { wakeLock.release(); } catch (e) { /* gone */ } wakeLock = null; }
+  }
+
+  // ------------------------------------------------ Play on Wi-Fi
+
+  function myWifiName() {
+    var s = MP.saved();
+    if (s && s.name) return s.name;
+    var setup = Store.loadSettings();
+    var me = setup && setup.players && setup.players.filter(function (p) { return !p.cpu && !isDefaultName(p.name); })[0];
+    return me ? me.name : '';
+  }
+
+  function openWifi() {
+    closeDialogs();
+    var ok = MP.available();
+    $('wifi-name').value = myWifiName();
+    $('wifi-games').innerHTML = '';
+    $('wifi-host').disabled = !ok;
+    var paused = MP.saved();
+    var resume = $('wifi-resume');
+    resume.hidden = true;
+    if (ok && paused && paused.role === 'host' && paused.paused && G.isValid(paused.state) && !paused.state.over) {
+      var others = paused.state.players.filter(function (p, i) { return MP.ownerOf(paused.state, i) !== MP.me(); })
+        .map(function (p) { return p.name; });
+      resume.textContent = 'Resume your multiplayer game' + (others.length ? ' with ' + nameList(others) : '');
+      resume.hidden = false;
+    }
+    if (!ok) {
+      wifiNote(window.location.protocol === 'file:'
+        ? 'Local multiplayer needs the game opened from its web address, not from a file.'
+        : 'This browser can’t do local multiplayer.');
+    } else {
+      wifiNote('Looking for games on this Wi-Fi…');
+      if (stopWatching) stopWatching();
+      stopWatching = MP.watchGames();
+    }
+    showDialog($('dlg-wifi'));
+  }
+
+  function wifiNote(text) { $('wifi-note').textContent = text; }
+
+  /** "Alex", "Alex and Sam", "Alex, Sam and Jo". */
+  function nameList(names) {
+    return names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+  }
+
+  function renderWifiGames(list) {
+    var box = $('wifi-games');
+    box.innerHTML = '';
+    var mine = MP.saved();
+    list.forEach(function (g) {
+      var b = h('button', 'wifi-game');
+      b.type = 'button';
+      b.appendChild(h('span', 'wifi-game-name', G.possessive(g.hostName) + ' game'));
+      var rejoin = mine && mine.gameId === g.gameId;
+      var sub = (g.players || []).join(', ') + ' · ' + (g.phase === 'lobby' ? 'waiting to start' : rejoin ? 'tap to rejoin' : 'playing');
+      b.appendChild(h('span', 'wifi-game-sub', sub));
+      b.addEventListener('click', function () { joinWifi(g); });
+      box.appendChild(b);
+    });
+    if (!list.length && wifiStatus === 'ready') wifiNote('No games on this Wi-Fi yet. Host one, or wait for someone to host theirs.');
+    else if (list.length) wifiNote('Tap a game to join it.');
+  }
+
+  function joinWifi(g) {
+    var name = $('wifi-name').value.trim() || humanDefault(1, 1);
+    if (stopWatching) { stopWatching(); stopWatching = null; }
+    wifiNote('Joining ' + G.possessive(g.hostName) + ' game…');
+    leaveWifi();
+    MP.join(g, name).catch(function () {
+      wifiNote('Couldn’t connect to ' + G.possessive(g.hostName) + ' game. Try again?');
+      MP.forget();
+      stopWatching = MP.watchGames();
+    });
+  }
+
+  function hostWifi() {
+    var name = $('wifi-name').value.trim() || humanDefault(1, 1);
+    if (stopWatching) { stopWatching(); stopWatching = null; }
+    leaveWifi();
+    var setup = currentSetup();
+    MP.host(name, { target: setup.target, entry: setup.entry }).catch(function () {
+      wifiNote('Couldn’t reach the internet to set up a game. Phones need an internet connection to find each other (the game itself runs over your Wi-Fi).');
+    });
+    $('dlg-wifi').close();
+    renderLobby(MP.lobby(), MP.me(), MP.me());
+    showDialog($('dlg-lobby'));
+  }
+
+  function resumeWifi() {
+    var s = MP.saved();
+    if (!s || !G.isValid(s.state)) return;
+    if (stopWatching) { stopWatching(); stopWatching = null; }
+    $('dlg-wifi').close();
+    resetPlay();
+    state = s.state;
+    try { G.repair(state); } catch (e) { /* the host's own save: as it was */ }
+    MP.resumeHost(state).catch(function () { renderWifi(); });
+    render();
+    renderWifi();
+    keepAwake();
+    scheduleCpu(1200);
+  }
+
+  // ------------------------------------------------ the lobby
+
+  /** The lobby: the host arranges it, guests watch (and can change their own name). */
+  function renderLobby(lobby, me, hostId) {
+    if (!lobby) return;
+    var host = MP.isHost();
+    $('lobby-title').textContent = host ? 'Your multiplayer game' : G.possessive(hostName()) + ' multiplayer game';
+    $('lobby-note').textContent = host
+      ? 'Others on this Wi-Fi can join from Local multiplayer in their menu.'
+      : 'Waiting for ' + hostName() + ' to start the game…';
+    var box = $('lobby-players');
+    var focusedOwn = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.seat;
+    box.innerHTML = '';
+    lobby.players.forEach(function (p, i) {
+      var row = h('div', 'ng-row lobby-row');
+      row.dataset.seat = String(i);
+      var num = h(host ? 'button' : 'span', 'ng-num');
+      if (host) {
+        num.type = 'button';
+        var grip = h('span', 'ng-grip');
+        grip.setAttribute('aria-hidden', 'true');
+        num.appendChild(grip);
+        num.setAttribute('aria-label', 'Player ' + (i + 1) + '. Drag, or use the up and down arrow keys, to change the turn order.');
+        bindRowDrag(num, row, lobbyReordered);
+      }
+      num.appendChild(h('span', 'ng-n', String(i + 1)));
+      row.appendChild(num);
+      var mine = !p.cpu && p.owner === me;
+      if (mine) {
+        var input = document.createElement('input');
+        input.type = 'text';
+        input.maxLength = 20;
+        input.value = p.name;
+        input.dataset.seat = String(i);
+        input.setAttribute('aria-label', 'Player ' + (i + 1) + ' name');
+        input.addEventListener('change', function () {
+          var v = input.value.trim() || 'Player';
+          if (host) MP.editLobby(function (l) { if (l.players[i]) l.players[i].name = v; });
+          else MP.rename(v);
+        });
+        row.appendChild(input);
+        if (focusedOwn === String(i)) setTimeout(function () { input.focus(); }, 0);
+      } else {
+        row.appendChild(h('span', 'lobby-name', p.name));
+      }
+      var tag = p.cpu ? 'Computer' : p.owner === me ? 'This phone' : p.owner === hostId ? G.possessive(hostName()) + ' phone' : 'Their phone';
+      if (host && !p.cpu && p.owner !== me) tag = 'Their phone';
+      row.appendChild(h('span', 'lobby-tag' + (p.cpu ? ' cpu' : ''), tag));
+      // The host can take out computers and extra players on its own phone (not its first seat).
+      var removable = host && (p.cpu || (p.owner === me && lobby.players.filter(function (q) { return !q.cpu && q.owner === me; })[0] !== p));
+      if (removable) {
+        var x = h('button', 'btn small ghost lobby-remove', '×');
+        x.type = 'button';
+        x.setAttribute('aria-label', 'Remove ' + p.name);
+        x.addEventListener('click', function () { MP.editLobby(function (l) { l.players.splice(i, 1); }); });
+        row.appendChild(x);
+      }
+      box.appendChild(row);
+    });
+    box.classList.toggle('reorderable', host && lobby.players.length > 1);
+    var full = lobby.players.length >= MP.MAX_PLAYERS;
+    $('lobby-host-tools').hidden = !host;
+    $('lobby-add-cpu').disabled = $('lobby-add-me').disabled = full;
+    selectValue($('lobby-target'), lobby.target);
+    selectValue($('lobby-entry'), lobby.entry);
+    $('lobby-target').disabled = $('lobby-entry').disabled = !host;
+    $('lobby-start').hidden = !host;
+    $('lobby-start').disabled = lobby.players.length < 2;
+    $('lobby-cancel').textContent = host ? 'Cancel' : 'Leave';
+    $('lobby-rules').textContent = 'First to ' + fmt(lobby.target) + ' · ' + (lobby.entry ? fmt(lobby.entry) + ' to get on the board' : 'no opening minimum');
+    $('lobby-settings').hidden = !host;
+    $('lobby-rules').hidden = host;
+  }
+
+  /** Host: the rows were dragged into a new order. */
+  function lobbyReordered() {
+    var order = Array.prototype.map.call(document.querySelectorAll('#lobby-players .lobby-row'), function (r) { return Number(r.dataset.seat); });
+    MP.editLobby(function (l) { l.players = order.map(function (i) { return l.players[i]; }).filter(Boolean); });
+  }
+
+  function showLobby(lobby, me, hostId) {
+    renderLobby(lobby, me, hostId);
+    if (!$('dlg-lobby').open) { closeDialogs(); showDialog($('dlg-lobby')); }
+  }
+
+  function bindWifi() {
+    $('btn-wifi').addEventListener('click', openWifi);
+    $('wifi-host').addEventListener('click', hostWifi);
+    $('wifi-resume').addEventListener('click', resumeWifi);
+    $('dlg-wifi').addEventListener('close', function () {
+      if (stopWatching) { stopWatching(); stopWatching = null; }
+    });
+    $('btn-wifi-pause').addEventListener('click', function () {
+      MP.pause();
+      restoreLocal('Paused. Pick it up again from Local multiplayer when you’re back together.');
+    });
+    $('btn-wifi-leave').addEventListener('click', function () {
+      MP.leave();
+      restoreLocal('You left the multiplayer game.');
+    });
+    $('lobby-add-cpu').addEventListener('click', function () {
+      MP.editLobby(function (l) {
+        var taken = {};
+        l.players.forEach(function (p) { taken[p.name.toLowerCase()] = true; });
+        l.players.push({ name: pickCpuName(taken), cpu: true, owner: null });
+      });
+    });
+    $('lobby-add-me').addEventListener('click', function () {
+      MP.editLobby(function (l) {
+        var n = l.players.filter(function (p) { return !p.cpu; }).length + 1;
+        l.players.push({ name: 'Player ' + n, cpu: false, owner: MP.me() });
+      });
+    });
+    $('lobby-target').addEventListener('change', function () { MP.editLobby(function (l) { l.target = Number($('lobby-target').value); }); });
+    $('lobby-entry').addEventListener('change', function () { MP.editLobby(function (l) { l.entry = Number($('lobby-entry').value); }); });
+    $('lobby-start').addEventListener('click', function () {
+      var l = MP.lobby();
+      if (!l || l.players.length < 2) return;
+      var s = MP.lobbySetup(l);
+      startWifiGame(s.setup, s.owners);
+    });
+    $('lobby-cancel').addEventListener('click', function () {
+      $('dlg-lobby').close();
+      if (MP.isHost()) MP.end(); else MP.leave();
+      renderWifi();
+    });
+    // Escape doesn't quietly close the lobby: you'd still be in it. Cancel / Leave do that.
+    $('dlg-lobby').addEventListener('cancel', function (e) { e.preventDefault(); });
+    $('rejoin-retry').addEventListener('click', function () {
+      $('dlg-rejoin').close();
+      MP.rejoin();
+      renderWifi();
+    });
+    $('rejoin-back').addEventListener('click', function () {
+      $('dlg-rejoin').close();
+      MP.leave();
+      restoreLocal();
+    });
+    $('wifi-wait').addEventListener('click', function () { awayAsked = true; $('wifi-bar').hidden = true; });
+    $('wifi-standin').addEventListener('click', function () {
+      $('wifi-bar').hidden = true;
+      if (!state || !state.mp) return;
+      state.mp.standIn[state.current] = true;
+      MP.broadcast(state, null);
+      render();
+      scheduleCpu();
+    });
+
+    MP.on('status', function (s) {
+      wifiStatus = s;
+      if (s === 'offline' && $('dlg-wifi').open) wifiNote('Couldn’t reach the internet to find games. Phones need an internet connection to find each other (the game itself runs over your Wi-Fi).');
+      if (s === 'ready' && $('dlg-wifi').open && !$('wifi-games').children.length) wifiNote('No games on this Wi-Fi yet. Host one, or wait for someone to host theirs.');
+      renderWifi();
+      if (state && state.mp) renderTurnInfo();
+    });
+    MP.on('games', renderWifiGames);
+    MP.on('lobby', function (lobby, me, hostId) { showLobby(lobby, me, hostId); });
+    MP.on('move', onGuestMove);
+    MP.on('welcome', adoptWifi);
+    MP.on('update', receiveUpdate);
+    MP.on('presence', onPresence);
+    MP.on('rejected', function (reason) {
+      if ($('dlg-lobby').open) $('dlg-lobby').close();
+      restoreLocal(reason === 'full' ? 'That game is full (six players).'
+        : reason === 'started' ? 'That game has already started without you.'
+        : 'That game isn’t running anymore.');
+    });
+    MP.on('rejoin-failed', function (name) {
+      $('rejoin-text').textContent = G.possessive(name) + ' game isn’t running right now. Their app may be closed, or the game has ended.';
+      if (!$('dlg-rejoin').open) { closeDialogs(); showDialog($('dlg-rejoin')); }
+      renderWifi();
+    });
+    MP.on('paused', function () {
+      restoreLocal(hostName() + ' paused the game. Pick it up again from Local multiplayer when you’re back together.');
+    });
+    MP.on('ended', function () {
+      if ($('dlg-lobby').open) $('dlg-lobby').close();
+      restoreLocal(hostName() + ' ended the multiplayer game.');
+    });
+
+    setInterval(checkAwayTurn, 3000);
+    document.addEventListener('visibilitychange', function () {
+      MP.setVisible(!document.hidden);
+      if (!document.hidden) keepAwake();
+    });
+  }
+
+  /**
+   * On opening the app: back into the multiplayer game you were in, if any. The host carries on hosting
+   * its saved game; a guest shows its last copy and reconnects (or says it can't). Returns true
+   * when a multiplayer game took over the screen.
+   */
+  function resumeWifiOnLaunch() {
+    var s = MP.saved();
+    if (!s || s.paused) return false;
+    if (!MP.available()) return false;
+    if (s.role === 'host') {
+      if (!G.isValid(s.state) || s.state.over) { MP.forget(); return false; }
+      state = s.state;
+      try { G.repair(state); } catch (e) { MP.forget(); state = null; return false; }
+      MP.resumeHost(state).catch(function () { renderWifi(); });
+      render();
+      renderWifi();
+      keepAwake();
+      scheduleCpu(1200);
+      return true;
+    }
+    if (s.role === 'guest') {
+      state = G.isValid(s.state) ? s.state : null;
+      MP.rejoin();
+      render();
+      renderWifi();
+      return true;
+    }
+    return false;
   }
 
   // ---------------------------------------------------------------- setup
@@ -1552,6 +2183,7 @@
     bindSettings();
     bindCheatsheet();
     bindMenu();
+    bindWifi();
     $('btn-records').addEventListener('click', openRecords);
     $('btn-rules').addEventListener('click', function () {
       closeDialogs();
@@ -1649,6 +2281,7 @@
     });
 
     saveOk = Store.available();
+    if (resumeWifiOnLaunch()) { revealPage(); return; }   // back into the multiplayer game you were in
     var saved = Store.loadSession();
     var restored = false, fixes = [];
     if (G.isValid(saved)) {
@@ -1670,8 +2303,12 @@
       render();
       openNewGame();
     }
-    // The page has been hidden while loading (index.html); show it once this first screen is
-    // laid out, two frames later, so nothing half-built flickers into view.
+    revealPage();
+  }
+
+  // The page has been hidden while loading (index.html); show it once this first screen is
+  // laid out, two frames later, so nothing half-built flickers into view.
+  function revealPage() {
     requestAnimationFrame(function () {
       requestAnimationFrame(function () { document.documentElement.classList.remove('loading'); });
     });

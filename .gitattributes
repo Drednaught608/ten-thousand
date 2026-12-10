@@ -1,0 +1,9 @@
+# Every text file is stored with LF line endings, whatever the editor or OS writes, so a
+# change to line endings alone never shows up as a whole-file diff. (Windows editors read and
+# write LF files fine.) Images and sounds are binary: never touched.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.mp3 binary
+*.zip binary

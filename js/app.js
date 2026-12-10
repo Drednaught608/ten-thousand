@@ -228,6 +228,46 @@
     return h;
   }
 
+  /*
+   * Scores that roll up: when a player's score goes up (they bank), it
+   * ticks up to the new value instead of jumping, quickly at first and settling at the end.
+   * Going down (a new game) it just changes. Each score is followed by a
+   * key, not its element, since the scoreboard is rebuilt on every render: a roll-up carries on
+   * into the new element from wherever it had got to. With reduced motion turned on, numbers
+   * just change.
+   */
+  var tallies = {};
+  var reduceMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+
+  /** Show `value` in `el`, rolling up to it from what the number under `key` last showed. */
+  function tally(key, el, value, onStep) {
+    var t = tallies[key];
+    if (!t) t = tallies[key] = { shown: value, to: value, raf: null };
+    t.el = el; t.onStep = onStep;
+    if (value !== t.to) {
+      if (value > t.shown && !reduceMotion.matches && !document.hidden) {
+        t.from = t.shown; t.to = value; t.start = performance.now();
+        // Longer for bigger jumps, but never long enough to wait on.
+        t.dur = Math.min(900, 350 + Math.sqrt(value - t.from) * 9);
+      } else {
+        t.to = t.shown = value;
+      }
+    }
+    showTally(t);
+    if (t.shown !== t.to && !t.raf) t.raf = requestAnimationFrame(function step(now) {
+      var p = Math.min(1, (now - t.start) / t.dur);
+      var e = 1 - Math.pow(1 - p, 3);                  // ease out: fast, then settling
+      t.shown = p >= 1 ? t.to : Math.round(t.from + (t.to - t.from) * e);
+      showTally(t);
+      t.raf = t.shown === t.to ? null : requestAnimationFrame(step);
+    });
+  }
+
+  function showTally(t) {
+    t.el.textContent = fmt(t.shown);
+    if (t.onStep) t.onStep(t.shown);
+  }
+
   function renderScoreboard() {
     var sb = $('scoreboard');
     sb.innerHTML = '';
@@ -248,14 +288,18 @@
       var name = h('span', 'player-name', p.name);
       if (p.cpu) name.appendChild(h('span', 'badge', 'CPU'));
       top.appendChild(name);
-      top.appendChild(h('span', 'player-score', fmt(p.score)));
+      var score = h('span', 'player-score');
+      top.appendChild(score);
       li.appendChild(top);
 
       var bar = h('div', 'bar');
       var fill = h('div', 'bar-fill');
-      fill.style.width = Math.min(100, (p.score / state.target) * 100) + '%';
       bar.appendChild(fill);
       li.appendChild(bar);
+      // The score and its bar roll up together.
+      tally('score' + i, score, p.score, function (v) {
+        fill.style.width = Math.min(100, (v / state.target) * 100) + '%';
+      });
 
       var notes = [];
       if (!p.onBoard) notes.push('Not on the board yet');
@@ -422,7 +466,7 @@
 
     if (!kept.length) {
       k.innerHTML = '';
-      k.appendChild(h('span', 'muted small-text', 'Dice you set aside appear here.'));
+      k.appendChild(h('span', 'muted small-text help-text', 'Dice you set aside appear here.'));
       return;
     }
     var grew = prev && prev.length < kept.length && prev.every(function (v, i) { return v === kept[i]; });
@@ -782,12 +826,16 @@
 
   // ---------------------------------------------------------------- new game dialog
 
-  // Names for computer players. Picks avoid names already used in the other boxes.
-  var CPU_NAMES = [
-    'Ada', 'Bea', 'Bruno', 'Cleo', 'Clyde', 'Dot', 'Earl', 'Edna', 'Faye', 'Floyd',
-    'Gus', 'Gwen', 'Hank', 'Hazel', 'Ike', 'Ivy', 'June', 'Kit', 'Lola', 'Lou',
-    'Mabel', 'Milo', 'Moe', 'Ned', 'Nell', 'Opal', 'Otis', 'Pip', 'Quinn', 'Rita',
-    'Rosie', 'Ruby', 'Sal', 'Stan', 'Tess', 'Vera', 'Vern', 'Walt', 'Wren', 'Zeke'
+  // Names for computer players: one each for the most there can be (six). Picks avoid names
+  // already used in the other boxes.
+  var CPU_NAMES = ['Earl', 'Rick', 'June', 'Opal', 'Gus', 'Edna'];
+  // The longer list earlier versions picked from. A saved setup can still hold one of these;
+  // it's recognised as a made-up name (not one someone typed), so it goes back to being a hint
+  // and is swapped for one of the names above.
+  var OLD_CPU_NAMES = [
+    'Ada', 'Bea', 'Bruno', 'Cleo', 'Clyde', 'Dot', 'Faye', 'Floyd', 'Gwen', 'Hank', 'Hazel',
+    'Ike', 'Ivy', 'Kit', 'Lola', 'Lou', 'Mabel', 'Milo', 'Moe', 'Ned', 'Nell', 'Otis', 'Pip',
+    'Quinn', 'Rita', 'Rosie', 'Ruby', 'Sal', 'Stan', 'Tess', 'Vera', 'Vern', 'Walt', 'Wren', 'Zeke'
   ];
 
   /**
@@ -822,7 +870,8 @@
     // "Computer" / "You" were the defaults in earlier versions; treat saved ones as defaults too.
     if (/^player( \d+)?$/i.test(n) || /^computer( \d+)?$/i.test(n) || /^you$/i.test(n)) return true;
     if (Store.devMode && /^dev( \d+)?$/i.test(n)) return true;
-    return isPoolName(n);
+    var lower = n.toLowerCase();
+    return isPoolName(n) || OLD_CPU_NAMES.some(function (c) { return c.toLowerCase() === lower; });
   }
 
   function defaultSetup() {
@@ -913,7 +962,10 @@
       input.value = p.typed;
       input.placeholder = p.hint;
       input.setAttribute('aria-label', 'Player ' + (i + 1) + ' name');
-      input.addEventListener('input', refreshPeopleHints);   // typing or clearing a name renumbers the rest
+      input.addEventListener('input', function () {
+        refreshPeopleHints();          // typing or clearing a name renumbers the rest
+        freeCpuHints(input);           // and a computer whose name was just typed here picks another
+      });
 
       var lab = h('label', 'ng-cpu');
       var cb = document.createElement('input');
@@ -1048,6 +1100,21 @@
     people.forEach(function (input, k) { input.placeholder = humanDefault(k + 1, people.length); });
   }
 
+  /**
+   * A computer's hint that's the same as a name typed in another box (say "Gus" typed for a
+   * person) swaps to a name nobody's using, so the two never clash. There are as many computer
+   * names as players, so there's always one free.
+   */
+  function freeCpuHints(changed) {
+    var typed = changed && changed.value.trim().toLowerCase();
+    if (!typed) return;
+    Array.prototype.forEach.call(document.querySelectorAll('#ng-players .ng-row'), function (row) {
+      var input = row.querySelector('input[type=text]');
+      if (input === changed || input.value.trim() || !row.querySelector('input[type=checkbox]').checked) return;
+      if (input.placeholder.toLowerCase() === typed) input.placeholder = pickCpuName(namesInOtherRows(input));
+    });
+  }
+
   function selectValue(sel, value) {
     var v = String(value);
     var found = Array.prototype.some.call(sel.options, function (o) { return o.value === v; });
@@ -1060,7 +1127,6 @@
     selectValue($('ng-target'), setup.target);
     selectValue($('ng-entry'), setup.entry);
     buildPlayerRows(setup.players, setup.players.length);
-    $('ng-warn').hidden = !(state && !state.over && state.log.length > 2);
     closeDialogs();
     showDialog($('dlg-new'));
   }
@@ -1344,8 +1410,31 @@
     applyTheme(theme);
   }
 
+  /*
+   * Help text, which can be hidden in Settings once you know the game: the line of keyboard
+   * shortcuts under the Roll and Bank buttons (wider screens only: phones have no keys to press)
+   * and "Dice you set aside appear here." in the empty Set Aside tray. index.html applies it
+   * before the page shows, so neither flashes in and out.
+   */
+  function helpShown() {
+    var prefs = Store.loadPrefs();
+    return !(prefs && prefs.helpText === false);
+  }
+  function applyHelpText() {
+    document.documentElement.classList.toggle('hide-help', !helpShown());
+    if (document.body) updateFit();
+  }
+  function setHelpText(show) {
+    savePref('helpText', show);
+    applyHelpText();
+  }
+
   function renderSettings() {
     renderVolume();
+    var help = helpShown() ? 'show' : 'hide';
+    Array.prototype.forEach.call(document.querySelectorAll('input[name=help-text]'), function (r) {
+      r.checked = r.value === help;
+    });
     Array.prototype.forEach.call(document.querySelectorAll('input[name=cpu-speed]'), function (r) {
       r.checked = r.value === cpuSpeed;
     });
@@ -1395,6 +1484,9 @@
     });
     Array.prototype.forEach.call(document.querySelectorAll('input[name=theme]'), function (r) {
       r.addEventListener('change', function () { if (r.checked) setTheme(r.value); });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('input[name=help-text]'), function (r) {
+      r.addEventListener('change', function () { if (r.checked) setHelpText(r.value === 'show'); });
     });
     renderVolume();
   }
@@ -1530,6 +1622,7 @@
     registerServiceWorker();
     loadCpuSpeed();
     applyTheme(savedTheme());
+    applyHelpText();
     bind();
     // Re-check whether the game fits whenever the screen or the page's size changes.
     window.addEventListener('resize', updateFit);
@@ -1545,7 +1638,7 @@
       if (e.key === null || e.key === Store.sessionKey) syncFromSave();
       // Settings changed in another tab apply here too.
       if (e.key === null || e.key === Sound.key) { Sound.reload(); renderVolume(); }
-      if (e.key === null || e.key === Store.prefsKey) { loadCpuSpeed(); applyTheme(savedTheme()); if ($('dlg-settings').open) renderSettings(); if (cpuTimer) scheduleCpu(); }
+      if (e.key === null || e.key === Store.prefsKey) { loadCpuSpeed(); applyTheme(savedTheme()); applyHelpText(); if ($('dlg-settings').open) renderSettings(); if (cpuTimer) scheduleCpu(); }
     });
     // Back on the page (switched tabs or apps, or restored from the back/forward cache):
     // catch up with any change made meanwhile, then let a waiting computer carry on.

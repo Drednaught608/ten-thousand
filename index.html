@@ -27,7 +27,8 @@
     })();
 
     // The theme from Settings, applied before anything is drawn so the page never flashes in
-    // the wrong colours. (Dev mode, ?dev, keeps its settings in this tab: see js/storage.js.)
+    // the wrong colours, and likewise whether the help text is hidden. (Dev mode,
+    // ?dev, keeps its settings in this tab: see js/storage.js.)
     (function () {
       try {
         var q = location.search;
@@ -40,6 +41,7 @@
           var bar = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
           if (bar) bar.setAttribute('content', 'default');
         }
+        if (prefs && prefs.helpText === false) document.documentElement.classList.add('hide-help');
       } catch (e) { /* the default theme */ }
     })();
     // Keep the page hidden until js/app.js has drawn the game, so the half-built layout never
@@ -69,7 +71,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="css/style.css?v=27">
+  <link rel="stylesheet" href="css/style.css?v=28">
 </head>
 <body>
   <!-- The Starlight theme's moving sky: an aurora down each side (CSS), and twinkling and shooting stars and the moon drawn by js/sky.js (hidden in other themes) -->
@@ -211,7 +213,6 @@
       </div>
       <div id="ng-players" class="ng-players"></div>
       <p id="ng-order-hint" class="muted small-text ng-order-hint" hidden>Drag <span class="ng-grip" aria-hidden="true"></span> to change the turn order.</p>
-      <p id="ng-warn" class="warn" hidden>Starting a new game ends the one in progress (it won't count in your records).</p>
       <div class="dialog-actions">
         <button type="submit" class="btn ghost" value="cancel" formnovalidate id="ng-cancel">Cancel</button>
         <button type="submit" class="btn primary" value="start">Start game</button>
@@ -346,7 +347,13 @@
           <label><input type="radio" name="cpu-speed" value="normal"><span>Normal</span></label>
           <label><input type="radio" name="cpu-speed" value="fast"><span>Fast</span></label>
         </div>
-        <p class="muted small-text">How long the computer pauses between moves, in every game. It changes straight away.</p>
+      </div>
+      <div class="setting">
+        <span class="setting-label" id="set-help-label">Help text</span>
+        <div class="segmented" role="radiogroup" aria-labelledby="set-help-label">
+          <label><input type="radio" name="help-text" value="show"><span>Show</span></label>
+          <label><input type="radio" name="help-text" value="hide"><span>Hide</span></label>
+        </div>
       </div>
       <div class="dialog-actions">
         <button type="submit" class="btn primary" value="close">Done</button>
@@ -370,15 +377,15 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="js/scoring.js?v=27"></script>
-  <script src="js/storage.js?v=27"></script>
-  <script src="js/game.js?v=27"></script>
-  <script src="js/ai.js?v=27"></script>
-  <script src="js/dice.js?v=27"></script>
-  <script src="sounds/sounds.js?v=27"></script>
-  <script src="js/sound.js?v=27"></script>
-  <script src="js/app.js?v=27"></script>
-  <script src="js/dev.js?v=27"></script>
-  <script src="js/sky.js?v=27"></script>
+  <script src="js/scoring.js?v=28"></script>
+  <script src="js/storage.js?v=28"></script>
+  <script src="js/game.js?v=28"></script>
+  <script src="js/ai.js?v=28"></script>
+  <script src="js/dice.js?v=28"></script>
+  <script src="sounds/sounds.js?v=28"></script>
+  <script src="js/sound.js?v=28"></script>
+  <script src="js/app.js?v=28"></script>
+  <script src="js/dev.js?v=28"></script>
+  <script src="js/sky.js?v=28"></script>
 </body>
 </html>

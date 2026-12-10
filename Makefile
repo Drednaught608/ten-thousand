@@ -13,6 +13,8 @@
 #   the roll or pass clips, or the source packs      make sounds  every MP3 remade from the zips
 #                                                                 (ffmpeg, both zips), then make
 #   tools/make-icons.py                              make         icons redrawn, version bumped
+#   tools/make-moon.py or tools/moon-photo.jpg       make moon    img/moon.png repainted (Pillow),
+#                                                                 then make
 #   tests, README, this file, other tools            make         just the tests
 #
 # Targets:
@@ -24,6 +26,7 @@
 #   make version  the "only if needed" version bump on its own
 #   make bump     bump the version now, needed or not
 #   make synth    remake the synthesized sounds (bust, chimes, jingles); needs ffmpeg
+#   make moon     repaint the Starlight moon (img/moon.png) from the photo; needs Pillow
 #   make sounds   remake every sound from the source zips; needs ffmpeg and the zips
 #                 (ROLLING_ZIP= and KENNEY_ZIP= if they have other names)
 #   make help     print this
@@ -53,7 +56,7 @@ ICONS := icons/icon-192.png icons/icon-512.png icons/apple-touch-icon.png
 
 .DEFAULT_GOAL := build
 .NOTPARALLEL:
-.PHONY: build check test version bump synth sounds help
+.PHONY: build check test version bump synth sounds moon help
 
 build: sounds/sounds.js $(ICONS) version test
 	$(info Build done. Commit when you're ready.)
@@ -74,6 +77,12 @@ bump:
 # sounds/sounds.js carries every MP3 as base64. Rebuilt when an MP3 is newer.
 sounds/sounds.js: $(MP3S) tools/build-sounds.py
 	$(PYTHON) tools/build-sounds.py --bundle
+
+# The Starlight moon's face, painted from the NASA photo. Its own target, not part of the
+# build, since it needs Pillow (pip install pillow); img/moon.png is committed.
+moon:
+	$(PYTHON) tools/make-moon.py
+	$(MAKE) build
 
 # The app icons are drawn by a script. Redrawn when the script changes.
 $(ICONS) &: tools/make-icons.py

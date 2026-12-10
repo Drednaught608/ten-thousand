@@ -12,7 +12,8 @@
  * next one comes 6 to 18 seconds later, so they never fall into a rhythm.
  *
  * The moon shows today's real phase, worked out from the device's date: no internet needed (see
- * moonAge below).
+ * moonAge below). Its glare grows as it fills out, washing out the stars around it, as a bright
+ * moon does in a real sky (see glareStars).
  *
  * It only runs in the Starlight theme (it watches <html data-theme>), pauses while the page is
  * hidden, and draws about 30 times a second (every frame while a shooting star is crossing, so
@@ -75,6 +76,8 @@
         x: Math.random() * width,
         y: Math.random() * height,
         r: r,
+        bright: bright,
+        seen: 1,                                           // how much of it the moon's glare leaves (see glareStars)
         tint: TINTS[Math.floor(Math.random() * TINTS.length)],
         base: .5 + bright * .45,                           // usual brightness
         amp: .18 + bright * .32,                           // how far it wanders (a share of base)
@@ -85,6 +88,7 @@
         cf: rand(.6, 1.6), cp: rand(0, 6.3)
       });
     }
+    glareStars();
   }
 
   /** A new shooting star: somewhere on screen, heading any way, with its own speed and streak. */
@@ -137,12 +141,19 @@
   function resize() {
     if (!canvas) return;
     dpr = Math.min(window.devicePixelRatio || 1, 2);
-    width = window.innerWidth;
-    height = window.innerHeight;
+    // The sky's own size, not the window's: the window counts the scrollbar, and a canvas drawn
+    // wider than it's shown is squeezed to fit, which would slide the stars out from under
+    // where the moon's disc is cut out of them.
+    var box = sky.getBoundingClientRect();
+    var w = Math.round(box.width) || window.innerWidth, h = Math.round(box.height) || window.innerHeight;
+    // A small change (a scrollbar coming or going, a phone's toolbar) keeps the same stars, so
+    // the sky doesn't jump; a real resize scatters a new set to fill it.
+    var small = stars.length && Math.abs(w - width) <= 40 && Math.abs(h - height) <= 120;
+    width = w; height = h;
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    makeStars();
+    if (!small) makeStars();
     draw(performance.now());
   }
 
@@ -153,8 +164,8 @@
     for (var i = 0; i < stars.length; i++) {
       var s = stars[i];
       var n = still ? 0 : Math.sin(s.f1 * t + s.p1) * .5 + Math.sin(s.f2 * t + s.p2) * .3 + Math.sin(s.f3 * t + s.p3) * .2;
-      var a = s.base * (1 + s.amp * n);
-      if (a <= 0) continue;
+      var a = s.base * (1 + s.amp * n) * s.seen;
+      if (a <= .01) continue;
       if (a > 1) a = 1;
       var size = s.r * 5;
       var x = s.x - size / 2, y = s.y - size / 2;
@@ -178,9 +189,23 @@
       }
       drawMeteors(now);
     }
+    // The moon's glare: moonlight scattered in the air, a soft haze around it that's strongest
+    // close in and fades with distance (see glareStars for how far it reaches).
+    if (moonSpot && moonGlare > .02) {
+      var reach = glareReach(), A = .2 * moonGlare;
+      var haze = ctx.createRadialGradient(moonSpot.x, moonSpot.y, MOON_R, moonSpot.x, moonSpot.y, MOON_R + reach);
+      haze.addColorStop(0, 'rgba(200,212,255,' + A.toFixed(3) + ')');
+      haze.addColorStop(.12, 'rgba(200,212,255,' + (A * .5).toFixed(3) + ')');
+      haze.addColorStop(.35, 'rgba(200,212,255,' + (A * .18).toFixed(3) + ')');
+      haze.addColorStop(.7, 'rgba(200,212,255,' + (A * .04).toFixed(3) + ')');
+      haze.addColorStop(1, 'rgba(200,212,255,0)');
+      ctx.fillStyle = haze;
+      ctx.beginPath(); ctx.arc(moonSpot.x, moonSpot.y, MOON_R + reach, 0, TAU); ctx.fill();
+    }
     // The moon hides whatever is behind it: wipe the stars (and any shooting star) out of its
     // disc, so its dark side shows the sky itself, nebula glow and all.
     if (moonSpot) {
+      ctx.fillStyle = '#000';      // solid, so it wipes them out completely (not the haze's faint fill, left set above)
       ctx.globalCompositeOperation = 'destination-out';
       ctx.beginPath(); ctx.arc(moonSpot.x, moonSpot.y, MOON_R + .5, 0, TAU); ctx.fill();
       ctx.globalCompositeOperation = 'source-over';
@@ -205,13 +230,52 @@
   var TAU = Math.PI * 2;
   var MOON_R = 20;             // the disc's radius in CSS px (in a 64px canvas)
   var moonSpot = null;         // the disc's centre on screen, where js cuts it out of the stars
+  var moonGlare = 0;           // how strong its glare is: 1 at full moon, next to nothing as a thin crescent
 
   /** Note where the moon's disc is on screen (after it moves), and redraw the stars around it. */
   function noteMoonSpot() {
     if (!moonCanvas) return;
     var r = moonCanvas.getBoundingClientRect();
     moonSpot = r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+    glareStars();
     if (canvas && moonSpot) draw(performance.now());
+    labelMoon();
+  }
+
+  /**
+   * How bright the moon is, from its phase, as a share of the full moon's. It falls much
+   * faster than the lit area does: a half moon is only about a tenth as bright as a full one
+   * (its shadows are long, and a full moon's dust lights up straight back at us), and a thin
+   * crescent a few hundredths of that. This is the usual formula for the moon's magnitude by
+   * its phase angle (the angle at the moon between the sun and us: 0 full, 180 new). The glare
+   * goes as the square root of that, roughly how the eye sees it.
+   */
+  function moonBrightness(f) {
+    var a = Math.abs(180 - 360 * f);                    // phase angle in degrees
+    var dimmer = .026 * a + 4e-9 * Math.pow(a, 4);      // magnitudes fainter than full
+    return Math.pow(10, -.4 * dimmer);
+  }
+
+  /** How far the glare reaches beyond the disc, in px: wide at full moon, close in otherwise. */
+  function glareReach() { return 30 + 250 * moonGlare; }
+
+  /**
+   * The moon's glare washes out the stars near it: the faint ones first and the bright ones
+   * last, the closer the more, and a bright moon dims the faintest stars all over the sky a
+   * little too. Worked out once per star whenever the moon moves or changes phase.
+   */
+  function glareStars() {
+    var reach = glareReach();
+    for (var i = 0; i < stars.length; i++) {
+      var s = stars[i], seen = 1;
+      if (moonSpot && moonGlare > .02) {
+        var d = Math.max(0, Math.hypot(s.x - moonSpot.x, s.y - moonSpot.y) - MOON_R) / reach;
+        var near = d >= 1 ? 0 : (1 - d) * (1 - d);
+        seen = Math.max(0, 1 - moonGlare * near * (1.3 - .55 * s.bright));
+        seen *= 1 - .22 * moonGlare * (1 - s.bright);
+      }
+      s.seen = seen;
+    }
   }
 
   /**
@@ -232,13 +296,15 @@
   }
 
   /**
-   * The Moon's face: img/moon.jpg, NASA's Lunar Reconnaissance Orbiter mosaic of the near side
-   * (public domain; NASA/GSFC/Arizona State University), lit evenly so the phase can be drawn
+   * The Moon's face: img/moon.png, painted by tools/make-moon.py from NASA's Lunar Reconnaissance
+   * Orbiter photo of the near side (public domain; NASA/GSFC/Arizona State University): softened
+   * to just the big seas and coloured in the theme's lavender and periwinkle, so it sits with the
+   * rest of Starlight instead of looking like a photograph. Lit evenly, so the phase can be drawn
    * over it. Until it has loaded (or if it can't), the moon is drawn plain.
    */
   var moonFace = new Image(), moonFaceReady = false, moonShownFor;
   moonFace.onload = function () { moonFaceReady = true; if (moonCanvas) drawMoon(moonShownFor); };
-  moonFace.src = 'img/moon.jpg';
+  moonFace.src = 'img/moon.png';
 
   /**
    * Draw the moon as it looks tonight (from the northern hemisphere): the lit part on the right
@@ -303,8 +369,13 @@
     o.globalCompositeOperation = 'source-in';
     if (moonFaceReady) {
       face(o, 1);
-      o.globalCompositeOperation = 'source-atop';      // moonlight is a touch warm
-      o.fillStyle = 'rgba(255, 236, 200, .08)'; o.fillRect(0, 0, css, css);
+      // A soft roundness: a glow toward the upper middle and a faint periwinkle shade at the rim.
+      o.globalCompositeOperation = 'source-atop';
+      var shade = o.createRadialGradient(cx - R * .15, cy - R * .25, R * .1, cx, cy, R * 1.02);
+      shade.addColorStop(0, 'rgba(255, 252, 245, .16)');
+      shade.addColorStop(.6, 'rgba(255, 252, 245, 0)');
+      shade.addColorStop(1, 'rgba(120, 130, 205, .22)');
+      o.fillStyle = shade; o.fillRect(0, 0, css, css);
     } else {
       var g = o.createRadialGradient(cx - R * .3, cy - R * .35, R * .1, cx, cy, R);
       g.addColorStop(0, '#fbf8ee'); g.addColorStop(1, '#d8d9ea');
@@ -316,6 +387,9 @@
     c.shadowBlur = 14 * scale;
     c.drawImage(off, 0, 0);
     c.restore();
+    moonGlare = Math.sqrt(moonBrightness(f));
+    glareStars();
+    if (canvas) draw(performance.now());
     moonCanvas.title = moonPhaseName(age);
     moonDrawnFor = Math.floor(Date.now() / 3600000);   // redrawn when the hour changes
   }
@@ -363,6 +437,88 @@
     noteMoonSpot();
   }
 
+  // ---------------------------------------------------------------- the phase label
+
+  /*
+   * Hovering over the moon shows a small label naming its phase ("Waxing crescent", "Full moon"
+   * and so on), fading in and out. On a touch screen a tap on the moon shows it, and it stays
+   * until the next tap, anywhere. The sky sits behind the game, so the pointer is followed on the
+   * page and checked against where the moon is.
+   *
+   * In dev mode (?dev) the moon can also be clicked to step through its phases, to see how each
+   * one looks: new, waxing crescent, first quarter, waxing gibbous, full, waning gibbous, last
+   * quarter, waning crescent, then back to tonight's. Shift-click steps back. The phase it's
+   * showing is kept with the rest of dev mode's settings (this tab's sessionStorage, through
+   * storage.js), so a reload keeps it; resetting dev mode clears it.
+   */
+  var previewStep = -1;        // dev: which of the eight phases is showing; -1 for tonight's
+  var MOON_KEY = 'tenthousand.devmoon.v1';
+  if (devMode()) {
+    var savedStep = parseInt(TenK.Storage.getItem(MOON_KEY), 10);
+    if (savedStep >= 0 && savedStep <= 7) previewStep = savedStep;
+  }
+  var moonLabel = null;
+  var labelHover = false;      // the mouse is over the moon
+  var labelPinned = false;     // tapped on a touch screen: showing until the next tap
+
+  function devMode() { return !!(TenK.Storage && TenK.Storage.devMode); }
+
+  function previewDate() {
+    return previewStep < 0 ? undefined : new Date(KNOWN_NEW_MOON + previewStep * SYNODIC / 8 * 86400000);
+  }
+
+  function overMoon(e) {
+    if (!moonSpot || !on()) return false;
+    if (e.target.closest && e.target.closest('button, a, input, select, textarea, label, dialog, .die')) return false;
+    return Math.hypot(e.clientX - moonSpot.x, e.clientY - moonSpot.y) <= MOON_R + 6;
+  }
+
+  function labelMoon() {
+    if (!moonSpot || !moonCanvas || !(labelHover || labelPinned)) { if (moonLabel) moonLabel.classList.remove('show'); return; }
+    if (!moonLabel) {
+      moonLabel = document.createElement('span');   // over the game, not in the sky behind it, so nothing covers it
+      moonLabel.className = 'sky-moon-label';
+      moonLabel.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(moonLabel);
+    }
+    var dev = devMode(), phase = moonPhaseName(moonAge(previewDate()));
+    moonLabel.textContent = dev && previewStep < 0 ? 'Tonight: ' + phase : phase;
+    moonLabel.classList.toggle('dev', dev);
+    moonLabel.style.left = Math.round(moonSpot.x) + 'px';
+    // Under the moon; on a phone above it instead, where it's clear of the Roll and Bank buttons.
+    var phone = window.innerWidth < 761;
+    moonLabel.style.top = Math.round(phone ? moonSpot.y - MOON_R - 8 : moonSpot.y + MOON_R + 10) + 'px';
+    moonLabel.classList.toggle('above', phone);
+    var half = moonLabel.offsetWidth / 2, edge = document.documentElement.clientWidth;   // kept on screen
+    moonLabel.style.left = Math.round(Math.max(half + 6, Math.min(edge - half - 6, moonSpot.x))) + 'px';
+    moonLabel.classList.add('show');                    // fades in (css)
+  }
+
+  document.addEventListener('click', function (e) {
+    var over = overMoon(e), dev = devMode();
+    if (labelPinned && !(over && dev)) {               // the next tap, anywhere, puts it away
+      labelPinned = false;
+      labelMoon();
+      return;
+    }
+    if (!over) return;
+    if (dev) {                                          // dev: step to the next phase
+      previewStep += e.shiftKey ? -1 : 1;
+      if (previewStep > 7) previewStep = -1;
+      if (previewStep < -1) previewStep = 7;
+      TenK.Storage.setItem(MOON_KEY, String(previewStep));
+      drawMoon(previewDate());
+    }
+    if (!labelHover) labelPinned = true;                // a tap (no mouse over it): keep it showing
+    labelMoon();
+  });
+  document.addEventListener('pointermove', function (e) {
+    if (e.pointerType !== 'mouse' && !labelHover) return;
+    var over = e.pointerType === 'mouse' && overMoon(e);
+    root.classList.toggle('moon-hover', over && devMode());   // a hand only where clicking does something
+    if (over !== labelHover) { labelHover = over; labelMoon(); }
+  }, { passive: true });
+
   function start() {
     if (!on()) { stop(); return; }
     if (!moonCanvas) {
@@ -375,7 +531,7 @@
         if (board && window.ResizeObserver) new ResizeObserver(placeMoon).observe(board);
       }
     }
-    if (Math.floor(Date.now() / 3600000) !== moonDrawnFor) drawMoon();
+    if (Math.floor(Date.now() / 3600000) !== moonDrawnFor) drawMoon(previewDate());
     placeMoon();
     if (!canvas) {
       sky = document.getElementById('sky');
@@ -385,6 +541,10 @@
       sky.insertBefore(canvas, sky.firstChild);
       ctx = canvas.getContext('2d');
       resize();
+      // The sky changes width without the window resizing when the page's scrollbar comes or goes.
+      if (window.ResizeObserver) new ResizeObserver(function () {
+        if (Math.round(sky.getBoundingClientRect().width) !== width) { resize(); placeMoon(); }
+      }).observe(sky);
     }
     if (!raf && !document.hidden) raf = requestAnimationFrame(frame);
   }
@@ -417,6 +577,8 @@
     moon: function (date) { var a = moonAge(date); return { age: a, phase: moonPhaseName(a) }; },
     /** For testing: draw the moon as it looks on another date (the next hour change redraws today's). */
     showMoon: function (date) { drawMoon(date); },
+    /** For testing: the centre of the moon's disc as the stars know it (where they're cut out). */
+    moonSpot: function () { return moonSpot && { x: moonSpot.x, y: moonSpot.y }; },
     /** For testing: launch a shooting star now. */
     meteor: function () { if (canvas) launchMeteor(performance.now()); return meteors.length; }
   };

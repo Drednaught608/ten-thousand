@@ -408,6 +408,25 @@ html:not([data-theme="starlight"]) .sky-stars { display: none; }
    on a phone behind the Set Aside box; this is only where it starts. */
 .sky-moon { position: absolute; left: 8vw; bottom: 14vh; width: 64px; height: 64px; }
 html:not([data-theme="starlight"]) .sky-moon { display: none; }
+/* The moon's phase, shown while hovering over it, or after a tap until the next one (js/sky.js):
+   a small glass pill like the theme's panels, fading in and out. In dev mode, where clicking the
+   moon steps through the phases, it's in the dev controls' colours instead. */
+.sky-moon-label {
+  position: fixed; z-index: 30; pointer-events: none; transform: translateX(-50%); white-space: nowrap;
+  font: 600 .68rem/1 var(--font-heading); letter-spacing: .02em;
+  color: var(--gold-2); background: rgba(16, 21, 58, .82); border: 1px solid var(--line);
+  border-radius: 999px; padding: 4px 9px;
+  box-shadow: 0 2px 10px var(--shadow), 0 0 12px rgba(169, 184, 255, .12);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  opacity: 0; visibility: hidden;
+  transition: opacity .22s ease, visibility 0s linear .22s;   /* fades out, then gets out of the way */
+}
+.sky-moon-label.show { opacity: 1; visibility: visible; transition: opacity .22s ease; }
+@media (prefers-reduced-motion: reduce) { .sky-moon-label, .sky-moon-label.show { transition: none; } }
+.sky-moon-label.dev { color: var(--dev-fg); background: var(--dev-bg); border-color: var(--dev-border); box-shadow: none; }
+.sky-moon-label.above { transform: translate(-50%, -100%); }
+html:not([data-theme="starlight"]) .sky-moon-label { display: none; }
+html.moon-hover, html.moon-hover body { cursor: pointer; }
 html[data-theme="starlight"] .sky { will-change: transform; }   /* its own layer: redrawing the stars leaves the game alone */
 /* A subtle aurora down each side: three soft curtains of light (green, teal, a touch of
    violet), blurred and faded out toward the middle and bottom of the page. Each sways and
@@ -574,7 +593,7 @@ html[data-theme="doodle"] .stat.total {
   transform: rotate(1.6deg);
   background: repeating-linear-gradient(-55deg, rgba(54, 192, 138, .16) 0 3px, transparent 3px 8px), #ffffff;
 }
-html[data-theme="doodle"] .kept { transform: rotate(.25deg); }
+html[data-theme="doodle"] .kept { transform: rotate(.25deg); padding-top: 6px; padding-bottom: 6px; }   /* (its 1px thicker outline) */
 /* (The same size as every other theme's popup, so switching themes in Settings doesn't make it
    jump: its 1px thicker outline comes out of the padding, and the loops below fit in the top margin.) */
 html[data-theme="doodle"] .dialog { border-width: 2px; box-shadow: 6px 6px 0 var(--line); padding: 21px 23px 0; font-weight: 600; }
@@ -942,7 +961,7 @@ body::before {
 .player.leader .player-score { color: var(--gold-2); }
 .player-notes { font-size: .75rem; color: var(--muted); margin-top: 5px; }
 .bar { height: 6px; background: var(--track); border-radius: 3px; overflow: hidden; margin-top: 8px; }
-.bar-fill { height: 100%; background: linear-gradient(90deg, var(--gold), var(--gold-2)); border-radius: 3px; transition: width .6s ease; }
+.bar-fill { height: 100%; background: linear-gradient(90deg, var(--gold), var(--gold-2)); border-radius: 3px; }   /* rolls up with the score (js tally) */
 .player.winner .bar-fill { background: linear-gradient(90deg, #2f9658, #6be39a); }
 
 .badge {
@@ -1340,8 +1359,11 @@ body::before {
   display: flex;
   align-items: center;
   gap: 12px;
+  /* Exactly a set-aside die's height (40px) inside, so the tray is the same height empty or
+     full: dice landing in it never nudge the controls below down (and on a screen the game only
+     just fits, a scrollbar in and out). */
   min-height: 56px;
-  padding: 8px 14px;
+  padding: 7px 14px;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -1368,6 +1390,7 @@ body::before {
 .controls { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
 .hint { min-height: 1.3em; margin: -4px 0 0; text-align: center; color: var(--bad); font-size: .9rem; line-height: 1.3; }
 .keys { text-align: center; margin: 0; }
+html.hide-help .keys, html.hide-help .help-text { display: none; }   /* Help text turned off in Settings */
 
 /* ---------------------------------------------------------------- log */
 
@@ -1562,7 +1585,6 @@ select:focus, input[type=text]:focus { outline: 2px solid var(--gold); outline-o
 .ng-order-hint { margin: -6px 0 12px; }
 .ng-cpu { display: flex; align-items: center; gap: 6px; font-size: .88rem; color: var(--muted); cursor: pointer; user-select: none; }
 .ng-cpu input { width: 17px; height: 17px; accent-color: var(--gold); }
-.warn { color: var(--warn); font-size: .85rem; margin: 0; }
 
 .over-list { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 8px; }
 .over-list li {

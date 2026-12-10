@@ -18,8 +18,10 @@
   'use strict';
 
   var NAMES = ['roll-1', 'roll-2', 'roll-3', 'roll-4', 'roll-5', 'roll-6', 'pass', 'bust', 'pointers',
-               'three-kind', 'three-ones', 'straight', 'six-kind', 'game-over'];
-  var VOLUME = { pass: 0.85, bust: 0.7, pointers: 0.7, 'three-kind': 0.6, 'three-ones': 0.7, straight: 0.7, 'six-kind': 0.8, 'game-over': 0.7 };
+               'three-kind', 'three-ones', 'straight', 'six-kind', 'game-over',
+               'twinkle-1', 'twinkle-2', 'twinkle-3'];
+  var VOLUME = { pass: 0.85, bust: 0.7, pointers: 0.7, 'three-kind': 0.6, 'three-ones': 0.7, straight: 0.7, 'six-kind': 0.8, 'game-over': 0.7,
+                 'twinkle-1': 0.5, 'twinkle-2': 0.5, 'twinkle-3': 0.5 };   // the moon's easter egg: soft, never louder than the game
   var DEFAULT_VOLUME = 0.9;
   var KEY = 'tenthousand.sound.v1';
 

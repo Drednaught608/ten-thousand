@@ -494,8 +494,85 @@
     moonLabel.classList.add('show');                    // fades in (css)
   }
 
+  // ---------------------------------------------------------------- the easter egg
+
+  /*
+   * On a computer, clicking the moon in an ordinary game makes it twinkle: it brightens for a
+   * moment, a little burst of sparkles (four-point stars and soft glints in the theme's moonlit
+   * colours) drifts out from its edge, flickering as it fades, and one of three soft twinkle
+   * sounds plays (sounds/twinkle-1.mp3 to -3), never the same one twice running. Only with a
+   * mouse, since on a touch screen a tap shows the phase label instead, and not in dev mode, where
+   * a click steps the phase. Nothing hints at it: the pointer doesn't change. With reduced motion
+   * turned on, just the sound.
+   */
+  var SPARKLE_COLOURS = ['#ffffff', '#eef0ff', '#c7d2ff', '#a9b8ff', '#fff0c8'];
+  var lastTwinkle = -1, sparkleLayer = null, liveSparkles = 0;
+  var MAX_SPARKLES = 80;       // however fast it's clicked
+
+  function twinkle() {
+    lastTwinkle = lastTwinkle < 0 ? Math.floor(Math.random() * 3)
+                                  : (lastTwinkle + 1 + Math.floor(Math.random() * 2)) % 3;   // one of the other two
+    if (TenK.Sound) TenK.Sound.play('twinkle-' + (lastTwinkle + 1));
+    if (reduce.matches || !moonSpot || !document.body.animate) return;
+    if (!sparkleLayer) {
+      sparkleLayer = document.createElement('div');   // over the game, like the label
+      sparkleLayer.className = 'moon-sparkles';
+      sparkleLayer.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(sparkleLayer);
+    }
+    moonCanvas.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(1.3)', offset: .2 }, { filter: 'brightness(1)' }],
+                       { duration: 700, easing: 'ease-out' });
+    var count = 9 + Math.floor(Math.random() * 4);
+    for (var i = 0; i < count && liveSparkles < MAX_SPARKLES; i++) sparkle(i, count);
+  }
+
+  function sparkle(i, count) {
+    var s = document.createElement('span');
+    var star = Math.random() < .6;
+    var size = star ? rand(7, 14) : rand(3, 6);
+    var angle = (i + rand(0, .8)) / count * TAU;        // spread round the moon, a little uneven
+    var from = MOON_R * rand(.5, .95), to = MOON_R + rand(14, 46);
+    var cx = Math.cos(angle), cy = Math.sin(angle);
+    var dx = cx * (to - from), dy = cy * (to - from) + rand(4, 12);   // drifting down a touch as it fades
+    var spin = rand(-120, 120);
+    s.className = 'sparkle ' + (star ? 'star' : 'glint');
+    s.style.left = (moonSpot.x + cx * from - size / 2) + 'px';
+    s.style.top = (moonSpot.y + cy * from - size / 2) + 'px';
+    s.style.width = s.style.height = size + 'px';
+    s.style.color = SPARKLE_COLOURS[Math.floor(Math.random() * SPARKLE_COLOURS.length)];
+    sparkleLayer.appendChild(s);
+    liveSparkles++;
+    function at(p, scale, turn) {
+      return 'translate(' + (dx * p).toFixed(1) + 'px, ' + (dy * p).toFixed(1) + 'px) scale(' + scale + ') rotate(' + (spin * turn).toFixed(0) + 'deg)';
+    }
+    var flicker = rand(.3, .6);                          // how far it dims mid-flight: the twinkle
+    var a = s.animate([
+      { transform: at(0, .2, 0), opacity: 0 },
+      { transform: at(.35, 1, .35), opacity: 1, offset: .2 },
+      { transform: at(.6, .85, .6), opacity: flicker, offset: .45 },
+      { transform: at(.78, .9, .78), opacity: 1, offset: .62 },
+      { transform: at(1, .3, 1), opacity: 0 }
+    ], { duration: rand(650, 1050), delay: rand(0, 90), easing: 'cubic-bezier(.2, .7, .35, 1)', fill: 'both' });
+    a.onfinish = a.oncancel = function () {
+      if (s.parentNode) { s.parentNode.removeChild(s); liveSparkles--; }
+    };
+  }
+
+  // A press on the moon is for the moon alone. The sky sits behind the page, so left to itself
+  // the browser treats it as a press on the page there: a double-click selects the nearest words
+  // (the Scoring heading, say), a triple-click a whole block, and focus moves. Cancelling the
+  // press's default stops all of that; the moon's own click still comes.
+  document.addEventListener('mousedown', function (e) {
+    if (overMoon(e)) e.preventDefault();
+  });
+
+  // Whether the last press was a mouse or a finger: a click event doesn't say, and the mouse
+  // can click without moving first (so it isn't always known to be over the moon).
+  var pressedWith = 'mouse';
+  document.addEventListener('pointerdown', function (e) { pressedWith = e.pointerType || 'mouse'; }, true);
+
   document.addEventListener('click', function (e) {
-    var over = overMoon(e), dev = devMode();
+    var over = overMoon(e), dev = devMode(), mouse = pressedWith === 'mouse';
     if (labelPinned && !(over && dev)) {               // the next tap, anywhere, puts it away
       labelPinned = false;
       labelMoon();
@@ -508,8 +585,11 @@
       if (previewStep < -1) previewStep = 7;
       TenK.Storage.setItem(MOON_KEY, String(previewStep));
       drawMoon(previewDate());
+    } else if (mouse) {
+      twinkle();                                        // a mouse click in an ordinary game: the easter egg
     }
-    if (!labelHover) labelPinned = true;                // a tap (no mouse over it): keep it showing
+    if (mouse) labelHover = true;                       // (it's over the moon, moved there or not)
+    else labelPinned = true;                            // a tap: keep the label showing
     labelMoon();
   });
   document.addEventListener('pointermove', function (e) {

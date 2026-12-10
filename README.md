@@ -70,6 +70,7 @@ The sounds are MP3 files in `sounds/`. `sounds/sounds.js` holds the same files a
 | `straight.mp3` | a 1-2-3-4-5-6 straight: a quick run up the scale |
 | `six-kind.mp3` | six of a kind (10,000): a rising fanfare into a ringing chord with sparkles |
 | `game-over.mp3` | the results screen opening: a calm three-note phrase settling home |
+| `twinkle-1.mp3` … `twinkle-3.mp3` | an easter egg: clicking the Starlight moon on a computer (not a phone, not in dev mode) plays one, never the same twice running, while a little burst of sparkles drifts out from it |
 
 A roll plays one of these, biggest first: six of a kind (with a "Ten Thousand!" banner, the game's namesake), a straight (with a "Straight! 2,000" banner), all pointers, three 1s, then another three of a kind. Six of a kind and a straight always use all six dice, so they take the place of the all-pointers banner and chime. Any other all-pointers roll plays the all-pointers chime, even if it includes three 1s or another three of a kind. When a three (or more) of a kind isn't all pointers, its dice also glow for a moment and their score floats up off them (brighter for three 1s).
 

@@ -17,6 +17,7 @@
  */
 'use strict';
 
+const fs = require('fs');
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
 
@@ -553,7 +554,7 @@ function soundPage({ strict, muted, stored }) {
   if (stored != null) local.setItem('tenthousand.sound.v1', stored);
   const win = { location: { search: '' }, localStorage: local, sessionStorage: fakeStorage(),
     AudioContext: FakeCtx, OfflineAudioContext: FakeCtx, atob: s => Buffer.from(s, 'base64').toString('binary') };
-  win.TenK = { SoundData: { pass: 'AAAA', bust: 'AAAA', 'roll-2': 'AAAA', 'roll-6': 'AAAA' } };
+  win.TenK = { SoundData: { pass: 'AAAA', bust: 'AAAA', 'roll-2': 'AAAA', 'roll-6': 'AAAA', 'twinkle-2': 'AAAA' } };
   const T = load(['storage', 'sound'], win);
   const tap = async () => {
     gesture = true;
@@ -645,6 +646,14 @@ function soundPage({ strict, muted, stored }) {
   p.Sound.setVolume(66);
   p.Sound.play('pass');
   eq('play still starts sounds from the beginning', p.started[p.started.length - 1].from, 0);
+
+  // The Starlight moon's easter egg: its twinkles play like any other sound, and all three are in
+  // the bundle that ships.
+  const before = p.started.length;
+  p.Sound.play('twinkle-2');
+  eq('a moon twinkle plays', p.started.length, before + 1);
+  const bundle = fs.readFileSync(path.join(__dirname, '..', 'sounds', 'sounds.js'), 'utf8');
+  eq('all three twinkles are bundled', ['twinkle-1', 'twinkle-2', 'twinkle-3'].map(n => bundle.includes("'" + n + "': '")), [true, true, true]);
 
   console.log((failed ? failed + ' failed, ' : '') + passed + ' passed');
   process.exitCode = failed ? 1 : 0;

@@ -31,6 +31,8 @@ What it makes:
   six-kind.mp3               a celebration for six of a kind (10,000): a rising
                              arpeggio into a ringing chord with sparkles.
   game-over.mp3              a calm three-note phrase settling home, for the results screen.
+  twinkle-1.mp3 ... -3.mp3   soft, short twinkles for the Starlight moon's easter egg (clicking
+                             it on a computer): high bell pings, one picked per click.
   sounds.js                 every MP3 above as base64 text, which js/sound.js plays
                              through Web Audio. Run --bundle after replacing an MP3
                              with your own recording.
@@ -272,9 +274,44 @@ def build_game_over(dst):
     print('game-over: %.2fs synthesized' % (len(out) / SR))
 
 
+# The moon's twinkles: quiet and airy, high in the same C major pentatonic as the chimes, so
+# they never clash with a scoring sound. Three of them, so clicking again doesn't repeat itself.
+SPARKLE = [(1.0, 1.0, 0.18), (2.0, 0.18, 0.07), (2.76, 0.22, 0.05)]    # a short, glassy ping
+
+
+def build_twinkle_1(dst):
+    """Twinkle: three quick pings rising (G6 C7 E7), the last one ringing, with a faint G7 above."""
+    out = [0.0] * int(SR * 0.5)
+    for k, f in enumerate((1568.0, 2093.0, 2637.0)):
+        note(out, 0.045 * k, f, SPARKLE, level=0.6 + 0.2 * k, ring=1.0 + 0.8 * (k == 2))
+    note(out, 0.13, 3136.0, SPARKLE, level=0.25, ring=1.4)
+    write_mp3(out, dst, 0.38, fade=0.08)
+    print('twinkle-1: %.2fs synthesized' % (len(out) / SR))
+
+
+def build_twinkle_2(dst):
+    """Twinkle: a quick falling shimmer (A7 G7 E7 D7 C7), like light running down."""
+    out = [0.0] * int(SR * 0.5)
+    for k, f in enumerate((3520.0, 3136.0, 2637.0, 2349.3, 2093.0)):
+        note(out, 0.035 * k, f, SPARKLE, level=0.75 - 0.08 * k, ring=0.8 + 0.25 * k)
+    write_mp3(out, dst, 0.34, fade=0.08)
+    print('twinkle-2: %.2fs synthesized' % (len(out) / SR))
+
+
+def build_twinkle_3(dst):
+    """Twinkle: two high notes (E7, G7) trading back and forth, fading, like a star flickering."""
+    out = [0.0] * int(SR * 0.5)
+    for k in range(5):
+        note(out, 0.042 * k, 2637.0 if k % 2 == 0 else 3136.0, SPARKLE, level=0.85 * (0.8 ** k), ring=1.0 + 0.2 * k)
+    note(out, 0.0, 1318.5, CHIME, level=0.18, ring=0.8)      # a touch of warmth underneath
+    write_mp3(out, dst, 0.36, fade=0.08)
+    print('twinkle-3: %.2fs synthesized' % (len(out) / SR))
+
+
 SYNTHS = [('bust', build_bust), ('pointers', build_pointers), ('three-kind', build_three_kind),
           ('three-ones', build_three_ones), ('straight', build_straight), ('six-kind', build_six_kind),
-          ('game-over', build_game_over)]
+          ('game-over', build_game_over), ('twinkle-1', build_twinkle_1), ('twinkle-2', build_twinkle_2),
+          ('twinkle-3', build_twinkle_3)]
 
 
 def build_synths():

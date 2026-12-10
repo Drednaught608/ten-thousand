@@ -426,6 +426,16 @@ html:not([data-theme="starlight"]) .sky-moon { display: none; }
 .sky-moon-label.dev { color: var(--dev-fg); background: var(--dev-bg); border-color: var(--dev-border); box-shadow: none; }
 .sky-moon-label.above { transform: translate(-50%, -100%); }
 html:not([data-theme="starlight"]) .sky-moon-label { display: none; }
+/* The easter egg (js/sky.js): clicking the moon on a computer sends out a little burst of
+   sparkles, four-point stars and soft glints, each in its own colour (color, set by js). */
+.moon-sparkles { position: fixed; inset: 0; z-index: 30; overflow: hidden; pointer-events: none; }
+.sparkle { position: absolute; display: block; }
+.sparkle.star {
+  background: radial-gradient(circle, #fff 0 16%, currentColor 46%);
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+}
+.sparkle.glint { border-radius: 50%; background: radial-gradient(circle, #fff 0 30%, currentColor 60%, transparent 75%); box-shadow: 0 0 6px currentColor; }
+html:not([data-theme="starlight"]) .moon-sparkles { display: none; }
 html.moon-hover, html.moon-hover body { cursor: pointer; }
 html[data-theme="starlight"] .sky { will-change: transform; }   /* its own layer: redrawing the stars leaves the game alone */
 /* A subtle aurora down each side: three soft curtains of light (green, teal, a touch of

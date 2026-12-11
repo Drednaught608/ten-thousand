@@ -97,6 +97,8 @@ The script needs ffmpeg. `make synth` (`--synth-only`) rebuilds just the synthes
 
 The game tries to have sound from the moment the page opens, so a game reloaded on the computer's turn isn't silent. Whether that's allowed is the browser's call: Chrome and Edge usually allow it on a site you've played before, but Safari and every iPhone and iPad browser block audio until the first tap, click or key press anywhere on the page. Sounds asked for before then are skipped, not saved up. On iPhone and iPad, Web Audio follows the silent switch, so the game is quiet while the phone is on silent.
 
+Phones can lose sound without saying so: after the game has been in the background, or the system took the speaker for a moment (a call, an alarm, another app's sound), iPhones especially can leave the audio silent while it still reports it's playing. So whenever the game comes back to the screen, or the system interrupts its audio, the next tap or key press quietly swaps in a fresh audio player (keeping the sounds already loaded, so that tap's own sound is heard). Other taps do nothing extra. Computers don't have this problem, so there the audio is only woken up.
+
 ## Dev menu
 
 Open the page with `?dev` on the end of the address (`index.html?dev`, or `https://you.github.io/ten-thousand/?dev`) to get dev tools under the game, below the keys line.

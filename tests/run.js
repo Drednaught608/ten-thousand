@@ -593,12 +593,18 @@ describe('multiplayer rules', () => {
  * after a tap (Safari, iPhones); otherwise it may start by itself (Chrome on a site you've
  * played before). Returns the Sound API, a list of sounds actually started, and tap().
  */
-function soundPage({ strict, muted, stored }) {
-  const started = [], listeners = {}, gains = [];
+function soundPage({ strict, muted, stored, touch }) {
+  const started = [], listeners = {}, gains = [], contexts = [];
   let gesture = false;
   class FakeCtx {
-    constructor() { this.state = strict && !gesture ? 'suspended' : 'running'; this.destination = {}; }
-    resume() { if (gesture) this.state = 'running'; return Promise.resolve(); }
+    constructor() {
+      this.state = strict && !gesture ? 'suspended' : 'running'; this.destination = {}; this.on = [];
+      contexts.push(this);
+    }
+    resume() { if (gesture && this.state !== 'closed') this.state = 'running'; return Promise.resolve(); }
+    close() { this.state = 'closed'; return Promise.resolve(); }
+    addEventListener(type, fn) { if (type === 'statechange') this.on.push(fn); }
+    set(state) { this.state = state; this.on.forEach(fn => fn()); }   // the system changing it
     decodeAudioData(buf, ok) { ok({ fake: true }); }
     createBuffer() { return {}; }
     createGain() { const g = { gain: { value: 1 }, connect(to) { g.to = to; } }; gains.push(g); return g; }
@@ -607,12 +613,13 @@ function soundPage({ strict, muted, stored }) {
       return { connect() {}, stop() { this.stopped = true; }, start(when, from) { if (this.buffer && this.buffer.fake) started.push({ ctxState: ctx.state, src: this, from: from || 0 }); } };
     }
   }
-  global.document = { addEventListener: (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); } };
+  global.document = { hidden: false, addEventListener: (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); } };
   const local = fakeStorage();
   if (muted) local.setItem('tenthousand.sound.v1', 'off');
   if (stored != null) local.setItem('tenthousand.sound.v1', stored);
   const win = { location: { search: '' }, localStorage: local, sessionStorage: fakeStorage(),
-    AudioContext: FakeCtx, OfflineAudioContext: FakeCtx, atob: s => Buffer.from(s, 'base64').toString('binary') };
+    AudioContext: FakeCtx, OfflineAudioContext: class { decodeAudioData(buf, ok) { ok({ fake: true }); } }, atob: s => Buffer.from(s, 'base64').toString('binary'),
+    navigator: { maxTouchPoints: touch ? 5 : 0 } };
   win.TenK = { SoundData: { pass: 'AAAA', bust: 'AAAA', 'roll-2': 'AAAA', 'roll-6': 'AAAA', 'twinkle-2': 'AAAA' } };
   const T = load(['storage', 'sound'], win);
   const tap = async () => {
@@ -623,7 +630,12 @@ function soundPage({ strict, muted, stored }) {
   };
   // The master volume: the gain connected straight to the speakers.
   const master = () => gains.find(g => g.to && !gains.includes(g.to));
-  return { Sound: T.Sound, started, tap, local, master };
+  // The game going to the background and coming back (the home screen, another app or tab).
+  const away = () => {
+    document.hidden = true; (listeners.visibilitychange || []).forEach(fn => fn());
+    document.hidden = false; (listeners.visibilitychange || []).forEach(fn => fn());
+  };
+  return { Sound: T.Sound, started, tap, local, master, away, contexts };
 }
 
 (async () => {
@@ -751,6 +763,37 @@ function soundPage({ strict, muted, stored }) {
   eq('another Wi-Fi can’t read it', await Net.open(k2.key, sealed), null);
   const tampered = sealed.slice(); tampered[20] ^= 1;
   eq('a changed message is refused', await Net.open(k1.key, tampered), null);
+
+  // ---------------------------------------------------------------- sound going quiet on phones
+  section = 'sound recovery';
+  // On a phone, coming back to the game swaps the audio for a fresh one at the next tap (the
+  // old one can be silently broken), keeping the decoded sounds, so that tap's sound is heard.
+  p = soundPage({ strict: true, touch: true });
+  await p.tap();
+  const firstCtx = p.contexts[p.contexts.length - 1];
+  await p.tap();
+  eq('phone: ordinary taps don’t replace it', p.contexts.length, 1);
+  p.away();
+  eq('phone: nothing happens until a tap', [p.contexts.length, firstCtx.state], [1, 'running']);
+  const playedBefore = p.started.length;
+  p.Sound.play('roll-2');   // (the computer's roll before the tap: may be silent, never queued up)
+  await p.tap();
+  eq('phone: the tap after coming back makes a fresh one', [p.contexts.length, firstCtx.state, p.Sound.state()], [2, 'closed', 'running']);
+  p.Sound.play('roll-2');
+  eq('phone: and sounds play on it straight away', p.started.length > playedBefore, true);
+  await p.tap();
+  eq('phone: then taps are ordinary again', p.contexts.length, 2);
+  // The system interrupting it while playing (a call, an alarm): fresh at the next tap.
+  p.contexts[1].set('interrupted');
+  await p.tap();
+  eq('phone: after an interruption, a fresh one', [p.contexts.length, p.Sound.state()], [3, 'running']);
+
+  // On a computer the audio doesn't go quiet that way: coming back only wakes it.
+  p = soundPage({ strict: true, touch: false });
+  await p.tap();
+  p.away();
+  await p.tap();
+  eq('computer: coming back keeps the same one', [p.contexts.length, p.Sound.state()], [1, 'running']);
 
   console.log((failed ? failed + ' failed, ' : '') + passed + ' passed');
   process.exitCode = failed ? 1 : 0;

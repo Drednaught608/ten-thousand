@@ -29,6 +29,8 @@
   var Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   var data = TenK.SoundData || {};
 
+  var waking = 0;        // > 0 while a resume() is under way (a counter, so an older one can't clear a newer one)
+  var queued = [];       // sources started while waking
   var ctx = null;        // the AudioContext, made as the page opens (or on the first tap)
   var master = null;     // the gain every sound goes through: the volume setting
   var buffers = {};      // name -> decoded AudioBuffer
@@ -84,13 +86,63 @@
 
   /** Make the AudioContext and the master volume that every sound passes through. */
   function makeContext() {
-    ctx = new Ctx();
+    var c = new Ctx();
+    ctx = c;
     try {
       master = ctx.createGain();
       master.gain.value = masterGain();
       master.connect(ctx.destination);
     } catch (e) { master = null; }
-    decodeAll(ctx);
+    // The system pausing or interrupting it while it was playing (a call, an alarm, another
+    // app's sound) can leave it broken: see `stale` below.
+    var wasRunning = c.state === 'running';
+    if (c.addEventListener) {
+      c.addEventListener('statechange', function () {
+        if (c !== ctx) return;
+        if (wasRunning && c.state !== 'running') stale = true;
+        wasRunning = c.state === 'running';
+      });
+    }
+    decodeAll(ctx);   // (the sounds already decoded keep playing in the meantime)
+  }
+
+  /*
+   * Phones can lose sound without saying so. After the game has been in the background, or the
+   * system took the speaker for a moment (a call, an alarm, another app's sound, headphones
+   * plugged in), iPhones especially can leave the audio "running" but silent, or stuck paused,
+   * and waking it doesn't help: only a new one does. So at those moments it's marked `stale`,
+   * and the next tap or key press (when browsers let sound start) swaps it for a fresh one,
+   * keeping the sounds already decoded, so that tap's own sound (the dice, say) is heard.
+   * Nothing extra happens on other taps, and nothing runs in the background. A computer's audio
+   * doesn't go quiet like that, so there it's only woken up, as before.
+   */
+  var stale = false;
+  var nav = window.navigator || {};
+  var touchDevice = (nav.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
+
+  function rebuild() {
+    var old = ctx;
+    try { makeContext(); } catch (e) { ctx = old; return; }   // keep the old one if a new one can't be made
+    waking = 0;
+    queued = [];
+    if (old && old.close) { try { var p = old.close(); if (p && p.catch) p.catch(function () {}); } catch (e) { /* closed */ } }
+  }
+
+  /** Back on the page: try to wake the audio straight away (some browsers allow it without a tap). */
+  function wakeQuietly() {
+    if (!ctx || ctx.state === 'running' || ctx.state === 'closed') return;
+    try { var p = ctx.resume(); if (p && p.catch) p.catch(function () {}); } catch (e) { /* the next tap does it */ }
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) return;
+    if (ctx) stale = true;
+    wakeQuietly();
+  });
+  if (window.addEventListener) {
+    window.addEventListener('pageshow', function (e) {   // brought back from the back/forward cache
+      if (e && e.persisted && ctx) { stale = true; wakeQuietly(); }
+    });
   }
 
   // Decode up front without an AudioContext, so the very first roll already has its sound ready.
@@ -103,8 +155,6 @@
   // the dice sound (play) before it has finished waking. Sounds asked for during that moment
   // are queued and play as soon as it's running; if waking fails they're dropped, so stale
   // sounds never pile up.
-  var waking = 0;      // > 0 while a resume() is under way (a counter, so an older one can't clear a newer one)
-  var queued = [];     // sources started while waking
 
   /**
    * Called on every tap, click and key press. The first one creates the AudioContext (browsers
@@ -116,6 +166,11 @@
     if (!ctx) {
       // Also decodes with the live context, in case the offline copies aren't usable.
       try { makeContext(); } catch (e) { Ctx = null; return; }
+    } else if (stale) {
+      // The first tap since the audio may have gone quiet (see `stale`): a fresh one on phones
+      // (or anywhere, if the old one was closed), just woken up on computers.
+      stale = false;
+      if (touchDevice || ctx.state === 'closed') rebuild();
     }
     if (ctx.state === 'running') return;
     try {

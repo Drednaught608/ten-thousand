@@ -72,9 +72,10 @@
   }
 
   // Older Safari only has the callback form of decodeAudioData, newer browsers also return a promise.
-  function decodeAll(context) {
+  // `missingOnly`: just the sounds not decoded yet (a decoded sound plays in any AudioContext).
+  function decodeAll(context, missingOnly) {
     NAMES.forEach(function (name) {
-      if (!data[name]) return;
+      if (!data[name] || (missingOnly && buffers[name])) return;
       var ok = function (buf) { buffers[name] = buf; delete failed[name]; };
       var bad = function () { if (!buffers[name]) failed[name] = true; };
       try {
@@ -103,20 +104,30 @@
         wasRunning = c.state === 'running';
       });
     }
-    decodeAll(ctx);   // (the sounds already decoded keep playing in the meantime)
+    // Any sound not decoded yet (the early decode in predecode failed, say), decoded just after
+    // this, not during it: this runs inside a tap, which shouldn't wait on decoding.
+    setTimeout(function () { if (c === ctx) decodeAll(c, true); }, 0);
   }
 
   /*
    * Phones can lose sound without saying so. After the game has been in the background, or the
    * system took the speaker for a moment (a call, an alarm, another app's sound, headphones
    * plugged in), iPhones especially can leave the audio "running" but silent, or stuck paused,
-   * and waking it doesn't help: only a new one does. So at those moments it's marked `stale`,
-   * and the next tap or key press (when browsers let sound start) swaps it for a fresh one,
-   * keeping the sounds already decoded, so that tap's own sound (the dice, say) is heard.
-   * Nothing extra happens on other taps, and nothing runs in the background. A computer's audio
-   * doesn't go quiet like that, so there it's only woken up, as before.
+   * and waking it doesn't help: only a new one does.
+   *
+   *  - Back from the background (the page hidden, then shown again; not just the page opening):
+   *    a fresh one is made right then, as the game comes back on screen, keeping the sounds
+   *    already decoded. Making one takes a moment (around 10ms, more on a slow phone), which
+   *    goes unnoticed there but would be felt as a lag on a tap. It waits, paused, and the
+   *    first tap or key press wakes it, which is instant (the same as when the page opens).
+   *  - Interrupted by the system while on screen (rarer): marked `stale`, and swapped for a
+   *    fresh one at the next tap or key press, since browsers may not let one start before.
+   *
+   * Nothing extra happens on other taps, and nothing runs in the background. A computer's
+   * audio doesn't go quiet like that, so there it's only woken up, as before.
    */
   var stale = false;
+  var wentAway = false;   // the page was hidden after the audio was set up
   var nav = window.navigator || {};
   var touchDevice = (nav.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
 
@@ -134,14 +145,20 @@
     try { var p = ctx.resume(); if (p && p.catch) p.catch(function () {}); } catch (e) { /* the next tap does it */ }
   }
 
-  document.addEventListener('visibilitychange', function () {
-    if (document.hidden) return;
-    if (ctx) stale = true;
+  /** Back from the background: on a phone, a fresh one now (see above); then try to wake it. */
+  function cameBack() {
+    if (touchDevice && ctx && !muted()) { stale = false; rebuild(); }
     wakeQuietly();
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { if (ctx) wentAway = true; return; }
+    if (wentAway) { wentAway = false; cameBack(); }
+    else wakeQuietly();
   });
   if (window.addEventListener) {
     window.addEventListener('pageshow', function (e) {   // brought back from the back/forward cache
-      if (e && e.persisted && ctx) { stale = true; wakeQuietly(); }
+      if (e && e.persisted && ctx) cameBack();
     });
   }
 

@@ -542,7 +542,7 @@ function soundPage({ strict, muted, stored, touch }) {
       this.state = strict && !gesture ? 'suspended' : 'running'; this.destination = {}; this.on = [];
       contexts.push(this);
     }
-    resume() { if (gesture && this.state !== 'closed') this.state = 'running'; return Promise.resolve(); }
+    resume() { if (gesture && this.state !== 'closed' && this.state !== 'running') this.set('running'); return Promise.resolve(); }
     close() { this.state = 'closed'; return Promise.resolve(); }
     addEventListener(type, fn) { if (type === 'statechange') this.on.push(fn); }
     set(state) { this.state = state; this.on.forEach(fn => fn()); }   // the system changing it
@@ -572,11 +572,9 @@ function soundPage({ strict, muted, stored, touch }) {
   // The master volume: the gain connected straight to the speakers.
   const master = () => gains.find(g => g.to && !gains.includes(g.to));
   // The game going to the background and coming back (the home screen, another app or tab).
-  const away = () => {
-    document.hidden = true; (listeners.visibilitychange || []).forEach(fn => fn());
-    document.hidden = false; (listeners.visibilitychange || []).forEach(fn => fn());
-  };
-  return { Sound: T.Sound, started, tap, local, master, away, contexts };
+  const shown = () => { document.hidden = false; (listeners.visibilitychange || []).forEach(fn => fn()); };
+  const away = () => { document.hidden = true; (listeners.visibilitychange || []).forEach(fn => fn()); shown(); };
+  return { Sound: T.Sound, started, tap, local, master, away, shown, contexts };
 }
 
 (async () => {
@@ -676,12 +674,17 @@ function soundPage({ strict, muted, stored, touch }) {
   const firstCtx = p.contexts[p.contexts.length - 1];
   await p.tap();
   eq('phone: ordinary taps don’t replace it', p.contexts.length, 1);
+  p.shown();
+  await p.tap();
+  eq('phone: the page just showing (opening the app) doesn’t either', p.contexts.length, 1);
   p.away();
-  eq('phone: nothing happens until a tap', [p.contexts.length, firstCtx.state], [1, 'running']);
+  // Made as the game comes back on screen (not during the tap: making one takes a moment),
+  // waiting for the tap to wake it.
+  eq('phone: coming back makes a fresh one straight away', [p.contexts.length, firstCtx.state, p.Sound.state()], [2, 'closed', 'suspended']);
   const playedBefore = p.started.length;
   p.Sound.play('roll-2');   // (the computer's roll before the tap: may be silent, never queued up)
   await p.tap();
-  eq('phone: the tap after coming back makes a fresh one', [p.contexts.length, firstCtx.state, p.Sound.state()], [2, 'closed', 'running']);
+  eq('phone: the first tap wakes it (no new one then)', [p.contexts.length, p.Sound.state()], [2, 'running']);
   p.Sound.play('roll-2');
   eq('phone: and sounds play on it straight away', p.started.length > playedBefore, true);
   await p.tap();

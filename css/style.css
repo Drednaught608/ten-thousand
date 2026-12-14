@@ -30,6 +30,8 @@
   --panel: #221c17;
   --panel-2: #2b231d;
   --line: #3a3029;
+  --panel-shadow: none;      /* lifts panels off the page (the light themes) */
+  --card-border: transparent;   /* outlines the scoreboard's cards (the light themes) */
   --text: #f2ebdf;
   --muted: #a99a88;
   --heading: var(--gold-2);
@@ -85,35 +87,40 @@
 
 html[data-theme="cozy-light"] {
   color-scheme: light;
-  --bar: #e5d7bd;
-  --bg: #e7dac2;
-  --page-glow: #f1e6d2;
-  --scrollbar: #c2aa82 #e2d4bb;
-  --texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='t' x='0' y='0' width='100%' height='100%'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.09' numOctaves='4' seed='3' stitchTiles='stitch'/%3E%3CfeDiffuseLighting lighting-color='%23fff' surfaceScale='1.2'%3E%3CfeDistantLight azimuth='225' elevation='55'/%3E%3C/feDiffuseLighting%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='1.1' intercept='-0.401'/%3E%3CfeFuncG type='linear' slope='1.1' intercept='-0.401'/%3E%3CfeFuncB type='linear' slope='1.1' intercept='-0.401'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23t)'/%3E%3C/svg%3E");
-  --panel: #f5ecdc;
-  --panel-2: #ebdec7;
-  --line: #d3bd99;
-  --text: #3b2d20;
-  --muted: #715d48;
-  --gold: #b77d1c;
-  --gold-2: #7f520b;
+  /* Cream paper panels on a warm oatmeal linen (Cozy dark's weave, lightly pressed in), with
+     firm tan borders and a soft shadow so the page, panels and cards read as separate layers. */
+  --bar: #f1e6d1;
+  --bg: #e4d3b4;
+  --page-glow: #f0e4cc;
+  --scrollbar: #b89a6c #e2d2b5;
+  --texture-blend: multiply;
+  --texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='t' x='0' y='0' width='100%' height='100%'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7 .03' numOctaves='2' seed='4' stitchTiles='stitch' result='v'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.03 .7' numOctaves='2' seed='9' stitchTiles='stitch' result='h'/%3E%3CfeComposite in='v' in2='h' operator='arithmetic' k2='.5' k3='.5'/%3E%3CfeDiffuseLighting lighting-color='%23fff' surfaceScale='1.6'%3E%3CfeDistantLight azimuth='225' elevation='55'/%3E%3C/feDiffuseLighting%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='0.22' intercept='0.8'/%3E%3CfeFuncG type='linear' slope='0.22' intercept='0.8'/%3E%3CfeFuncB type='linear' slope='0.22' intercept='0.8'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23t)'/%3E%3C/svg%3E");
+  --panel: #fcf7ee;
+  --panel-2: #f3e9d6;
+  --line: #cfb48a;
+  --panel-shadow: 0 1px 2px rgba(90, 60, 25, .12), 0 4px 14px rgba(90, 60, 25, .1);
+  --card-border: #e0cba6;
+  --text: #2f2216;
+  --muted: #5e4a36;
+  --gold: #b07415;
+  --gold-2: #774b06;
   --green: #2c8a52;
   --red: #c23b32;
-  --pointers: #a24a08;
-  --good: #1d7342;
-  --bad: #a12d25;
-  --warn: #8a4c0c;
-  --current-bg: #f3e1bd;
-  --current-ring: rgba(196, 138, 38, .35);
-  --current-glow: rgba(196, 138, 38, .18);
-  --winner-bg: #dcebd9;
-  --track: #e0d0b4;
-  --field: #faf4e9;
-  --badge-fg: #5a452f;
-  --badge-bg: #dfcdad;
-  --log-latest: rgba(140, 95, 35, .08);
+  --pointers: #9a4506;
+  --good: #1b6b3d;
+  --bad: #9e2a22;
+  --warn: #84480a;
+  --current-bg: #f8e7c3;
+  --current-ring: rgba(176, 116, 21, .35);
+  --current-glow: rgba(176, 116, 21, .16);
+  --winner-bg: #ddefdc;
+  --track: #e3d2b2;
+  --field: #fffaf2;
+  --badge-fg: #4d3a26;
+  --badge-bg: #e6d3b0;
+  --log-latest: rgba(140, 95, 35, .09);
   --backdrop: rgba(70, 45, 20, .35);
-  --toast-bg: #3b2d20;
+  --toast-bg: #33261a;
   --toast-fg: #f8f1e4;
   --shadow: rgba(90, 60, 25, .25);
   --button-shadow: rgba(90, 60, 25, .2);
@@ -123,18 +130,31 @@ html[data-theme="cozy-light"] {
   --dev-border: #c49ab8;
 }
 
+/* Cozy light: the scoreboard's cards and the scoring values in a deeper brown, a step firmer
+   than the theme's usual secondary text and accent, since they're read at a glance mid-game. */
+html[data-theme="cozy-light"] .player-name,
+html[data-theme="cozy-light"] .player-score { color: #24190f; }
+html[data-theme="cozy-light"] .player.leader .player-score { color: #5e3a04; }
+html[data-theme="cozy-light"] .player-notes { color: #47351f; }
+html[data-theme="cozy-light"] .cheatsheet td,
+html[data-theme="cozy-light"] .rules-table td { color: #2f2216; }
+html[data-theme="cozy-light"] .cheatsheet td:last-child,
+html[data-theme="cozy-light"] .rules-table td:last-child { color: #5e3a04; font-weight: 600; }
+
 html[data-theme="light"] {
   color-scheme: light;
-  --bar: #f6f8fa;
-  --bg: #e5e9ee;
+  --bar: #fdfdfe;
+  --bg: #eceff3;
   --page-glow: transparent;
   --scrollbar: auto;
   --texture: none;
   --panel: #ffffff;
-  --panel-2: #f2f4f7;
-  --line: #c9d1d9;
-  --text: #1f2328;
-  --muted: #57606a;
+  --panel-2: #f6f8fa;
+  --line: #cbd3dc;
+  --panel-shadow: 0 1px 3px rgba(31, 35, 40, .06), 0 6px 18px rgba(31, 35, 40, .05);
+  --card-border: #dde3ea;
+  --text: #262c33;
+  --muted: #56606b;
   --heading: var(--text);
   --font-heading: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --gold: #0969da;
@@ -145,14 +165,14 @@ html[data-theme="light"] {
   --good: #1a7f37;
   --bad: #b31d28;
   --warn: #9a6700;
-  --current-bg: #e3f1ff;
-  --current-ring: rgba(9, 105, 218, .3);
+  --current-bg: #e6f1fd;
+  --current-ring: rgba(9, 105, 218, .25);
   --current-glow: transparent;
   --winner-bg: #dafbe1;
-  --track: #dde3ea;
+  --track: #d8dfe7;
   --field: #ffffff;
-  --badge-fg: #424a53;
-  --badge-bg: #dde3ea;
+  --badge-fg: #2f363d;
+  --badge-bg: #dfe5ec;
   --log-latest: #f6f8fa;
   --backdrop: rgba(31, 35, 40, .45);
   --toast-bg: #1f2328;
@@ -169,8 +189,8 @@ html[data-theme="light"] {
   --bank-fg: #ffffff;
   --bank-border: #1f883d;
   --bank-edge: transparent;
-  --frame: #9aa4af;
-  --frame-shadow: rgba(31, 35, 40, .12);
+  --frame: linear-gradient(#848e99, #6b7580);
+  --frame-shadow: rgba(31, 35, 40, .2);
   --dev-fg: #8250df;
   --dev-bg: #fbefff;
   --dev-border: #d8b9ff;
@@ -198,7 +218,7 @@ html[data-theme="dark"] {
   --good: #3fb950;
   --bad: #ff7b72;
   --warn: #d29922;
-  --current-bg: #152a46;
+  --current-bg: var(--panel-2);   /* the current player's card keeps its usual fill: just the blue border marks it */
   --current-ring: rgba(47, 129, 247, .35);
   --current-glow: transparent;
   --winner-bg: #12261c;
@@ -1055,6 +1075,7 @@ body::before {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 16px;
+  box-shadow: var(--panel-shadow);
 }
 .log-panel { max-height: calc(100vh - 120px); display: flex; flex-direction: column; }
 
@@ -1070,7 +1091,7 @@ body::before {
   padding: 10px 12px;
   border-radius: 10px;
   background: var(--panel-2);
-  border: 1px solid transparent;
+  border: 1px solid var(--card-border);
   transition: border-color .2s, background .2s;
 }
 .player.current { border-color: var(--gold); background: var(--current-bg); box-shadow: 0 0 0 1px var(--current-ring), 0 0 18px var(--current-glow); }
@@ -1122,6 +1143,7 @@ body::before {
   border-radius: 10px;
   background: var(--panel);
   border: 1px solid var(--line);
+  box-shadow: var(--panel-shadow);
 }
 .status.bad { color: var(--bad); border-color: rgba(224, 82, 74, .5); }
 .status.pointers { color: var(--pointers); border-color: rgba(255, 138, 61, .5); }
@@ -1143,6 +1165,7 @@ body::before {
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 10px;
+  box-shadow: var(--panel-shadow);
 }
 .stat .label, .kept .label {
   font-size: .68rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted);
@@ -1495,6 +1518,7 @@ body::before {
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 12px;
+  box-shadow: var(--panel-shadow);
 }
 .kept-dice { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .mini-die {

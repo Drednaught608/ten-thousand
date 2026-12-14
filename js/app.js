@@ -1537,6 +1537,34 @@
     });
   }
 
+  /*
+   * A popup holds still on a phone. Dragging inside a popup where there's nothing to scroll (its
+   * buttons, a popup whose content fits, the dimmed page around it) would otherwise hand the
+   * drag to the page, and iPhones bounce the whole page, popup and all, even though the page
+   * itself can't scroll while a popup is open. So those drags are cancelled. A drag on content
+   * that can scroll (the rules on a small screen) goes through, and bounces only that content
+   * (.dialog-body in css/style.css). Controls that need a drag of their own (the volume slider,
+   * the players' drag grips) are left alone.
+   */
+  function canScroll(el, stop) {
+    for (; el && el !== stop; el = el.parentElement) {
+      var cs = window.getComputedStyle(el);
+      if (/(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 1) return true;
+      if (/(auto|scroll)/.test(cs.overflowX) && el.scrollWidth > el.clientWidth + 1) return true;
+    }
+    return false;
+  }
+  function holdPopupsStill() {
+    document.addEventListener('touchmove', function (e) {
+      var open = document.querySelector('dialog[open]');
+      if (!open || e.touches.length > 1) return;          // (two fingers: a pinch, left to the browser)
+      var t = e.target;
+      if (t.closest && t.closest('input[type=range], .ng-num')) return;
+      if (open.contains(t) && t !== open && canScroll(t, open)) return;
+      if (e.cancelable) e.preventDefault();
+    }, { passive: false });
+  }
+
   /** Open a popup with its heading focused (some browsers ignore autofocus on a heading). */
   function showDialog(d) {
     d.showModal();
@@ -1546,6 +1574,7 @@
 
   function bind() {
     quietDialogFocus();
+    holdPopupsStill();
     $('btn-roll').addEventListener('click', onRoll);
     $('btn-bank').addEventListener('click', onBank);
     $('btn-roll').addEventListener('pointerdown', notePressDown);

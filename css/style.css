@@ -621,8 +621,9 @@ html[data-theme="doodle"] .stat.total {
 html[data-theme="doodle"] .kept { transform: rotate(.25deg); padding-top: 6px; padding-bottom: 6px; }   /* (its 1px thicker outline) */
 /* (The same size as every other theme's popup, so switching themes in Settings doesn't make it
    jump: its 1px thicker outline comes out of the padding, and the loops below fit in the top margin.) */
-html[data-theme="doodle"] .dialog { border-width: 2px; box-shadow: 6px 6px 0 var(--line); padding: 21px 23px 0; font-weight: 600; }
-html[data-theme="doodle"] .dialog-actions { margin: 8px -23px 0; padding: 12px 23px 20px; }
+html[data-theme="doodle"] .dialog { border-width: 2px; box-shadow: 6px 6px 0 var(--line); font-weight: 600; }
+html[data-theme="doodle"] .dialog-body { padding: 21px 23px 8px; }
+html[data-theme="doodle"] .dialog-actions { padding: 12px 23px 20px; }
 /* Words that were already bold are marked with a yellow highlighter, like a kid marking what matters. */
 html[data-theme="doodle"] .dialog strong {
   font-weight: 800;
@@ -1444,8 +1445,9 @@ html.hide-help .keys, html.hide-help .help-text { display: none; }   /* Help tex
 /* The whole game fits on the screen (set by js/app.js): nothing to scroll, so no scrolling
    or bounce, and a swipe never drags the page. */
 html.fits-screen, html.fits-screen body { overflow: hidden; overscroll-behavior: none; }
-/* While a popup is open, the page behind it stays put. */
-html:has(dialog[open]), html:has(dialog[open]) body { overflow: hidden; }
+/* While a popup is open, the page behind it stays put, without even a bounce (js/app.js also
+   cancels drags in a popup that have nothing to scroll: see holdPopupsStill). */
+html:has(dialog[open]), html:has(dialog[open]) body { overflow: hidden; overscroll-behavior: none; }
 .dialog {
   width: min(560px, calc(100vw - 24px));
   /* Centred in the space below the status bar (and the installed app's fade, --top-gap) and
@@ -1454,9 +1456,9 @@ html:has(dialog[open]), html:has(dialog[open]) body { overflow: hidden; }
   bottom: env(safe-area-inset-bottom, 0px);
   max-height: calc(100vh - var(--top-gap) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 32px);
   max-height: calc(100dvh - var(--top-gap) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 32px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 22px 24px 0;
+  overflow: hidden;   /* a long popup scrolls its content (.dialog-body), never its buttons */
+  overscroll-behavior: none;
+  padding: 0;
   color: var(--text);
   background: var(--panel);
   border: 1px solid var(--line);
@@ -1470,12 +1472,21 @@ html:has(dialog[open]), html:has(dialog[open]) body { overflow: hidden; }
    its keyboard or a picker the moment one opens. The heading needs no focus ring. */
 .dialog h2:focus { outline: none; }
 input[type=text]::placeholder { color: var(--muted); opacity: .75; }
-/* The buttons stay in view at the bottom of a popup that scrolls. */
+/* A popup is a frame: its content (.dialog-body) scrolls when it's too long, and the buttons
+   (.dialog-actions) sit below it, outside what scrolls. So they never move: not while scrolling,
+   and not when a phone's scroll bounces at the end (which drags whatever's in the scrolling
+   part with it, even buttons pinned to its bottom). */
+.dialog[open] { display: flex; flex-direction: column; }
+.dialog > form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.dialog-body {
+  flex: 1 1 auto; min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 22px 24px 8px;
+}
 .dialog-actions {
-  position: sticky;
-  bottom: 0;
+  flex: none;
   display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap;
-  margin: 8px -24px 0;
   padding: 12px 24px 20px;
   background: var(--panel);
 }
@@ -1787,8 +1798,7 @@ select:focus, input[type=text]:focus { outline: 2px solid var(--gold); outline-o
   .brand h1 { white-space: nowrap; }
   /* Phones get Scoring and Game log in the menu. */
   .topbar .topnav .menu-only { display: flex; }
-  .dialog { padding-left: 18px; padding-right: 18px; }
-  .dialog-actions { margin-left: -18px; margin-right: -18px; padding-left: 18px; padding-right: 18px; }
+  .dialog-body, .dialog-actions { padding-left: 18px; padding-right: 18px; }
   /* iOS zooms in on any text field under 16px when you tap it. */
   select, input[type=text] { font-size: 16px; }
   .themes { gap: 8px 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); }

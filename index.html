@@ -78,7 +78,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="css/style.css?v=34">
+  <link rel="stylesheet" href="css/style.css?v=36">
 </head>
 <body>
   <!-- The Starlight theme's moving sky: an aurora down each side (CSS), and twinkling and shooting stars and the moon drawn by js/sky.js (hidden in other themes) -->
@@ -193,33 +193,35 @@
   <!-- New game -->
   <dialog id="dlg-new" class="dialog">
     <form method="dialog" id="form-new">
-      <h2>New game</h2>
-      <div class="field-row">
-        <label>Players
-          <select id="ng-count">
-            <option>1</option><option>2</option><option>3</option>
-            <option>4</option><option>5</option><option>6</option>
-          </select>
-        </label>
-        <label>Play to
-          <select id="ng-target">
-            <option value="2500">2,500</option>
-            <option value="5000">5,000</option>
-            <option value="10000">10,000</option>
-          </select>
-        </label>
-        <label>Opening minimum
-          <select id="ng-entry">
-            <option value="0">None</option>
-            <option value="350">350</option>
-            <option value="500">500</option>
-            <option value="750">750</option>
-            <option value="1000">1,000</option>
-          </select>
-        </label>
+      <div class="dialog-body">
+        <h2>New game</h2>
+        <div class="field-row">
+          <label>Players
+            <select id="ng-count">
+              <option>1</option><option>2</option><option>3</option>
+              <option>4</option><option>5</option><option>6</option>
+            </select>
+          </label>
+          <label>Play to
+            <select id="ng-target">
+              <option value="2500">2,500</option>
+              <option value="5000">5,000</option>
+              <option value="10000">10,000</option>
+            </select>
+          </label>
+          <label>Opening minimum
+            <select id="ng-entry">
+              <option value="0">None</option>
+              <option value="350">350</option>
+              <option value="500">500</option>
+              <option value="750">750</option>
+              <option value="1000">1,000</option>
+            </select>
+          </label>
+        </div>
+        <div id="ng-players" class="ng-players"></div>
+        <p id="ng-order-hint" class="muted small-text ng-order-hint" hidden>Drag <span class="ng-grip" aria-hidden="true"></span> to change the turn order.</p>
       </div>
-      <div id="ng-players" class="ng-players"></div>
-      <p id="ng-order-hint" class="muted small-text ng-order-hint" hidden>Drag <span class="ng-grip" aria-hidden="true"></span> to change the turn order.</p>
       <div class="dialog-actions">
         <button type="submit" class="btn ghost" value="cancel" formnovalidate id="ng-cancel">Cancel</button>
         <button type="submit" class="btn primary" value="start">Start game</button>
@@ -230,9 +232,11 @@
   <!-- Game over -->
   <dialog id="dlg-over" class="dialog">
     <form method="dialog">
-      <h2 id="over-title">Game over</h2>
-      <p id="over-sub" class="muted"></p>
-      <ol id="over-list" class="over-list"></ol>
+      <div class="dialog-body">
+        <h2 id="over-title">Game over</h2>
+        <p id="over-sub" class="muted"></p>
+        <ol id="over-list" class="over-list"></ol>
+      </div>
       <div class="dialog-actions">
         <!-- (No New game here: it's on the game screen and in the menu. Rematch is only here.) -->
         <button type="submit" class="btn primary" value="rematch">Rematch</button>
@@ -244,8 +248,10 @@
   <!-- Records -->
   <dialog id="dlg-records" class="dialog wide">
     <form method="dialog">
-      <h2>Records</h2>
-      <div id="records-body"></div>
+      <div class="dialog-body">
+        <h2>Records</h2>
+        <div id="records-body"></div>
+      </div>
       <div class="dialog-actions">
         <button type="button" class="btn danger ghost" id="btn-clear-records">Clear records</button>
         <button type="submit" class="btn primary" value="close">Close</button>
@@ -256,35 +262,37 @@
   <!-- Rules -->
   <dialog id="dlg-rules" class="dialog wide">
     <form method="dialog">
-      <h2>How to play Ten Thousand</h2>
-      <ol class="rules">
-        <li>On your turn, roll all six dice.</li>
-        <li>Scoring dice (<strong>pointers</strong>) get <strong>set aside</strong>. With nothing selected, Roll and Bank keep every scoring die. Click dice to pick only the ones you want to keep instead; the others are rolled again. A die that only scores as part of a group (three of a kind, a straight) selects and deselects its whole group; 1s and 5s are picked one at a time.</li>
-        <li>Then either <strong>roll</strong> the remaining dice to try for more points, or <strong>bank</strong> your turn total and pass the dice.</li>
-        <li>If a roll has no scoring dice, you <strong>bust</strong> and lose every point from that turn.</li>
-        <li><strong>All pointers:</strong> if every die in a roll scores, set them all aside and roll all six again to keep building your turn.</li>
-        <li><strong>Opening minimum:</strong> your first bank must be at least the opening minimum (750 by default) to get on the board.</li>
-        <li>When a player reaches the target (10,000), everyone else gets one final turn. Highest score wins.</li>
-      </ol>
-      <details class="rules-scoring" id="rules-scoring">
-        <summary>Scoring</summary>
-        <div id="scoring-content">
-      <table class="rules-table">
-        <tbody>
-          <tr><td>Single 1</td><td>100</td></tr>
-          <tr><td>Single 5</td><td>50</td></tr>
-          <tr><td>Three 1s</td><td>1,000</td></tr>
-          <tr><td>Three 2s / 3s / 4s / 5s / 6s</td><td>200 / 300 / 400 / 500 / 600</td></tr>
-          <tr><td>Four of a kind</td><td>face × 100 + 50</td></tr>
-          <tr><td>Five of a kind</td><td>face × 100 + 50 + 50</td></tr>
-          <tr><td>Six of a kind</td><td>10,000</td></tr>
-          <tr><td>Straight (1-2-3-4-5-6)</td><td>2,000</td></tr>
-        </tbody>
-      </table>
-      <p class="muted small-text">Three pairs don't score. Combinations only count within a single roll. Four or five 1s aren't special: three 1s score 1,000 and each extra 1 scores 100.</p>
-        </div>
-      </details>
-      <p class="muted small-text">Your game is saved in this browser automatically, so you can close the tab and pick up where you left off.</p>
+      <div class="dialog-body">
+        <h2>How to play Ten Thousand</h2>
+        <ol class="rules">
+          <li>On your turn, roll all six dice.</li>
+          <li>Scoring dice (<strong>pointers</strong>) get <strong>set aside</strong>. With nothing selected, Roll and Bank keep every scoring die. Click dice to pick only the ones you want to keep instead; the others are rolled again. A die that only scores as part of a group (three of a kind, a straight) selects and deselects its whole group; 1s and 5s are picked one at a time.</li>
+          <li>Then either <strong>roll</strong> the remaining dice to try for more points, or <strong>bank</strong> your turn total and pass the dice.</li>
+          <li>If a roll has no scoring dice, you <strong>bust</strong> and lose every point from that turn.</li>
+          <li><strong>All pointers:</strong> if every die in a roll scores, set them all aside and roll all six again to keep building your turn.</li>
+          <li><strong>Opening minimum:</strong> your first bank must be at least the opening minimum (750 by default) to get on the board.</li>
+          <li>When a player reaches the target (10,000), everyone else gets one final turn. Highest score wins.</li>
+        </ol>
+        <details class="rules-scoring" id="rules-scoring">
+          <summary>Scoring</summary>
+          <div id="scoring-content">
+        <table class="rules-table">
+          <tbody>
+            <tr><td>Single 1</td><td>100</td></tr>
+            <tr><td>Single 5</td><td>50</td></tr>
+            <tr><td>Three 1s</td><td>1,000</td></tr>
+            <tr><td>Three 2s / 3s / 4s / 5s / 6s</td><td>200 / 300 / 400 / 500 / 600</td></tr>
+            <tr><td>Four of a kind</td><td>face × 100 + 50</td></tr>
+            <tr><td>Five of a kind</td><td>face × 100 + 50 + 50</td></tr>
+            <tr><td>Six of a kind</td><td>10,000</td></tr>
+            <tr><td>Straight (1-2-3-4-5-6)</td><td>2,000</td></tr>
+          </tbody>
+        </table>
+        <p class="muted small-text">Three pairs don't score. Combinations only count within a single roll. Four or five 1s aren't special: three 1s score 1,000 and each extra 1 scores 100.</p>
+          </div>
+        </details>
+        <p class="muted small-text">Your game is saved in this browser automatically, so you can close the tab and pick up where you left off.</p>
+      </div>
       <div class="dialog-actions">
         <button type="submit" class="btn primary" value="close">Got it</button>
       </div>
@@ -294,9 +302,11 @@
   <!-- Scoring (phones open this from the menu; the table is copied from Rules by js/app.js) -->
   <dialog id="dlg-scoring" class="dialog">
     <form method="dialog">
-      <h2>Scoring</h2>
-      <p id="scoring-game" class="muted small-text"></p>
-      <div id="scoring-body"></div>
+      <div class="dialog-body">
+        <h2>Scoring</h2>
+        <p id="scoring-game" class="muted small-text"></p>
+        <div id="scoring-body"></div>
+      </div>
       <div class="dialog-actions">
         <button type="submit" class="btn primary" value="close">Close</button>
       </div>
@@ -306,8 +316,10 @@
   <!-- Game log (phones open this from the menu; wider screens show it beside the table) -->
   <dialog id="dlg-log" class="dialog">
     <form method="dialog">
-      <h2>Game log</h2>
-      <ol id="log-full" class="log"></ol>
+      <div class="dialog-body">
+        <h2>Game log</h2>
+        <ol id="log-full" class="log"></ol>
+      </div>
       <div class="dialog-actions">
         <button type="submit" class="btn primary" value="close">Close</button>
       </div>
@@ -317,49 +329,51 @@
   <!-- Settings -->
   <dialog id="dlg-settings" class="dialog">
     <form method="dialog">
-      <h2>Settings</h2>
-      <div class="setting">
-        <span class="setting-label" id="set-theme-label">Theme</span>
-        <!-- Two rows, Dark and Light, with the three families across: Cozy, Simple, and the playful pair. -->
-        <div class="themes" role="radiogroup" aria-labelledby="set-theme-label">
-          <span class="themes-row" aria-hidden="true">&#9790; Dark</span>
-          <label class="theme-opt"><input type="radio" name="theme" value="cozy-dark" aria-label="Cozy dark"><span class="theme-swatch" style="--s-bg: #16120f; --s-panel: #2b231d; --s-accent: #e8b54a; --s-text: #f2ebdf;" aria-hidden="true"><span class="sw-bar"></span><span class="sw-panel"></span><span class="sw-felt"></span><span class="sw-dot"></span></span><span class="theme-name">Cozy</span></label>
-          <label class="theme-opt"><input type="radio" name="theme" value="dark" aria-label="Dark"><span class="theme-swatch" style="--s-bg: #13181f; --s-panel: #272e38; --s-accent: #2f81f7; --s-text: #e6edf3;" aria-hidden="true"><span class="sw-bar"></span><span class="sw-panel"></span><span class="sw-felt"></span><span class="sw-dot"></span></span><span class="theme-name">Simple</span></label>
-          <label class="theme-opt"><input type="radio" name="theme" value="starlight" aria-label="Starlight"><span class="theme-swatch" style="--s-bg: #0a0d24; --s-panel: #10153a; --s-accent: #a9b8ff; --s-text: #e8ecff;" aria-hidden="true"><span class="sw-bar"></span><span class="sw-panel"></span><span class="sw-felt"></span><span class="sw-dot"></span></span><span class="theme-name">Starlight</span></label>
-          <span class="themes-row" aria-hidden="true">&#9788; Light</span>
-          <label class="theme-opt"><input type="radio" name="theme" value="cozy-light" aria-label="Cozy light"><span class="theme-swatch" style="--s-bg: #e7dac2; --s-panel: #f5ecdc; --s-accent: #b77d1c; --s-text: #3b2d20;" aria-hidden="true"><span class="sw-bar"></span><span class="sw-panel"></span><span class="sw-felt"></span><span class="sw-dot"></span></span><span class="theme-name">Cozy</span></label>
-          <label class="theme-opt"><input type="radio" name="theme" value="light" aria-label="Light"><span class="theme-swatch" style="--s-bg: #e5e9ee; --s-panel: #ffffff; --s-accent: #0969da; --s-text: #1f2328;" aria-hidden="true"><span class="sw-bar"></span><span class="sw-panel"></span><span class="sw-felt"></span><span class="sw-dot"></span></span><span class="theme-name">Simple</span></label>
-          <label class="theme-opt"><input type="radio" name="theme" value="doodle" aria-label="Doodle"><span class="theme-swatch" style="--s-bg: #f5f0e4; --s-panel: #ffffff; --s-accent: #ffd23f; --s-text: #2d2a26;" aria-hidden="true"><span class="sw-bar"></span><span class="sw-panel"></span><span class="sw-felt"></span><span class="sw-dot"></span></span><span class="theme-name">Doodle</span></label>
+      <div class="dialog-body">
+        <h2>Settings</h2>
+        <div class="setting">
+          <span class="setting-label" id="set-theme-label">Theme</span>
+          <!-- Two rows, Dark and Light, with the three families across: Cozy, Simple, and the playful pair. -->
+          <div class="themes" role="radiogroup" aria-labelledby="set-theme-label">
+            <span class="themes-row" aria-hidden="true">&#9790; Dark</span>
+            <label class="theme-opt"><input type="radio" name="theme" value="cozy-dark" aria-label="Cozy dark"><span class="theme-swatch" style="--s-bg: #16120f; --s-panel: #2b231d; --s-accent: #e8b54a; --s-text: #f2ebdf;" aria-hidden="true"><span class="sw-bar"></span><span class="sw-panel"></span><span class="sw-felt"></span><span class="sw-dot"></span></span><span class="theme-name">Cozy</span></label>
+            <label class="theme-opt"><input type="radio" name="theme" value="dark" aria-label="Dark"><span class="theme-swatch" style="--s-bg: #13181f; --s-panel: #272e38; --s-accent: #2f81f7; --s-text: #e6edf3;" aria-hidden="true"><span class="sw-bar"></span><span class="sw-panel"></span><span class="sw-felt"></span><span class="sw-dot"></span></span><span class="theme-name">Simple</span></label>
+            <label class="theme-opt"><input type="radio" name="theme" value="starlight" aria-label="Starlight"><span class="theme-swatch" style="--s-bg: #0a0d24; --s-panel: #10153a; --s-accent: #a9b8ff; --s-text: #e8ecff;" aria-hidden="true"><span class="sw-bar"></span><span class="sw-panel"></span><span class="sw-felt"></span><span class="sw-dot"></span></span><span class="theme-name">Starlight</span></label>
+            <span class="themes-row" aria-hidden="true">&#9788; Light</span>
+            <label class="theme-opt"><input type="radio" name="theme" value="cozy-light" aria-label="Cozy light"><span class="theme-swatch" style="--s-bg: #e7dac2; --s-panel: #f5ecdc; --s-accent: #b77d1c; --s-text: #3b2d20;" aria-hidden="true"><span class="sw-bar"></span><span class="sw-panel"></span><span class="sw-felt"></span><span class="sw-dot"></span></span><span class="theme-name">Cozy</span></label>
+            <label class="theme-opt"><input type="radio" name="theme" value="light" aria-label="Light"><span class="theme-swatch" style="--s-bg: #e5e9ee; --s-panel: #ffffff; --s-accent: #0969da; --s-text: #1f2328;" aria-hidden="true"><span class="sw-bar"></span><span class="sw-panel"></span><span class="sw-felt"></span><span class="sw-dot"></span></span><span class="theme-name">Simple</span></label>
+            <label class="theme-opt"><input type="radio" name="theme" value="doodle" aria-label="Doodle"><span class="theme-swatch" style="--s-bg: #f5f0e4; --s-panel: #ffffff; --s-accent: #ffd23f; --s-text: #2d2a26;" aria-hidden="true"><span class="sw-bar"></span><span class="sw-panel"></span><span class="sw-felt"></span><span class="sw-dot"></span></span><span class="theme-name">Doodle</span></label>
+          </div>
         </div>
-      </div>
-      <div class="setting">
-        <label class="setting-label" for="set-volume">Volume</label>
-        <div class="volume-row">
-          <button type="button" class="btn small ghost icon-btn volume-btn" id="set-mute" data-level="3" aria-label="Mute">
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/>
-              <path class="wave1" d="M16 9.5a3.5 3.5 0 0 1 0 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-              <path class="wave2" d="M18.5 7a7 7 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-              <path class="cross" d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-            </svg>
-          </button>
-          <input type="range" id="set-volume" min="0" max="100" step="1" value="100">
-          <output id="set-volume-out" for="set-volume">100%</output>
+        <div class="setting">
+          <label class="setting-label" for="set-volume">Volume</label>
+          <div class="volume-row">
+            <button type="button" class="btn small ghost icon-btn volume-btn" id="set-mute" data-level="3" aria-label="Mute">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/>
+                <path class="wave1" d="M16 9.5a3.5 3.5 0 0 1 0 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                <path class="wave2" d="M18.5 7a7 7 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                <path class="cross" d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+            </button>
+            <input type="range" id="set-volume" min="0" max="100" step="1" value="100">
+            <output id="set-volume-out" for="set-volume">100%</output>
+          </div>
         </div>
-      </div>
-      <div class="setting">
-        <span class="setting-label" id="set-speed-label">Computer speed</span>
-        <div class="segmented" role="radiogroup" aria-labelledby="set-speed-label">
-          <label><input type="radio" name="cpu-speed" value="relaxed"><span>Relaxed</span></label>
-          <label><input type="radio" name="cpu-speed" value="normal"><span>Normal</span></label>
-          <label><input type="radio" name="cpu-speed" value="fast"><span>Fast</span></label>
+        <div class="setting">
+          <span class="setting-label" id="set-speed-label">Computer speed</span>
+          <div class="segmented" role="radiogroup" aria-labelledby="set-speed-label">
+            <label><input type="radio" name="cpu-speed" value="relaxed"><span>Relaxed</span></label>
+            <label><input type="radio" name="cpu-speed" value="normal"><span>Normal</span></label>
+            <label><input type="radio" name="cpu-speed" value="fast"><span>Fast</span></label>
+          </div>
         </div>
-      </div>
-      <div class="setting">
-        <span class="setting-label" id="set-help-label">Help text</span>
-        <div class="segmented" role="radiogroup" aria-labelledby="set-help-label">
-          <label><input type="radio" name="help-text" value="show"><span>Show</span></label>
-          <label><input type="radio" name="help-text" value="hide"><span>Hide</span></label>
+        <div class="setting">
+          <span class="setting-label" id="set-help-label">Help text</span>
+          <div class="segmented" role="radiogroup" aria-labelledby="set-help-label">
+            <label><input type="radio" name="help-text" value="show"><span>Show</span></label>
+            <label><input type="radio" name="help-text" value="hide"><span>Hide</span></label>
+          </div>
         </div>
       </div>
       <div class="dialog-actions">
@@ -371,10 +385,12 @@
   <!-- Dev menu: only shown when the page is opened with ?dev (see js/dev.js) -->
   <dialog id="dlg-dev" class="dialog">
     <form method="dialog">
-      <h2>Dev menu</h2>
-      <p class="muted small-text">The dev buttons under the game roll a preset straight away, or set the faces of the next roll die by die (? is random). Dev mode never touches your real saved game, records or settings. Its own game and choices are kept in this tab, so they survive a reload but not closing the tab.</p>
-      <h3>Sounds</h3>
-      <div id="dev-sounds" class="dev-buttons"></div>
+      <div class="dialog-body">
+        <h2>Dev menu</h2>
+        <p class="muted small-text">The dev buttons under the game roll a preset straight away, or set the faces of the next roll die by die (? is random). Dev mode never touches your real saved game, records or settings. Its own game and choices are kept in this tab, so they survive a reload but not closing the tab.</p>
+        <h3>Sounds</h3>
+        <div id="dev-sounds" class="dev-buttons"></div>
+      </div>
       <div class="dialog-actions">
         <button type="button" class="btn danger ghost" id="dev-reset" title="Wipe this tab’s dev game, records, settings and chosen faces, then reload">Reset dev session</button>
         <button type="submit" class="btn primary" value="close">Done</button>
@@ -384,15 +400,15 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="js/scoring.js?v=34"></script>
-  <script src="js/storage.js?v=34"></script>
-  <script src="js/game.js?v=34"></script>
-  <script src="js/ai.js?v=34"></script>
-  <script src="js/dice.js?v=34"></script>
-  <script src="sounds/sounds.js?v=34"></script>
-  <script src="js/sound.js?v=34"></script>
-  <script src="js/app.js?v=34"></script>
-  <script src="js/dev.js?v=34"></script>
-  <script src="js/sky.js?v=34"></script>
+  <script src="js/scoring.js?v=36"></script>
+  <script src="js/storage.js?v=36"></script>
+  <script src="js/game.js?v=36"></script>
+  <script src="js/ai.js?v=36"></script>
+  <script src="js/dice.js?v=36"></script>
+  <script src="sounds/sounds.js?v=36"></script>
+  <script src="js/sound.js?v=36"></script>
+  <script src="js/app.js?v=36"></script>
+  <script src="js/dev.js?v=36"></script>
+  <script src="js/sky.js?v=36"></script>
 </body>
 </html>

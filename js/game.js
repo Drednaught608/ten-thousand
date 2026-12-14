@@ -116,11 +116,15 @@
   }
 
   /**
-   * Click a die. Dice that score on their own toggle individually (a 1, a 5,
-   * or a fourth 2 added to three 2s). A die that only scores as part of a
-   * group (three of a kind, a straight) selects the smallest such group with
-   * it, and deselecting one of those drops the whole group again, keeping any
-   * dice that still score by themselves.
+   * Click a die. Picking one of three or more of a kind picks all of them,
+   * so a whole set is one click. Four or five 1s or 5s are the exception:
+   * extra 1s and 5s score the same as singles, so a click picks just three
+   * of them (a further click picks one more). Six of a kind is always picked
+   * whole, since it scores 10,000. Other dice that score on
+   * their own toggle individually (a lone 1 or 5), and a die that only
+   * scores in a straight picks the straight. Deselecting takes off just that
+   * die, unless what's left no longer scores (two 2s from three): then it
+   * keeps the biggest part that still scores on its own.
    */
   function toggle(st, i) {
     var t = st.turn;
@@ -129,9 +133,22 @@
     var scoreOf = function (idx) { return idx.length ? S.score(idx.map(function (k) { return t.dice[k]; })) : 0; };
     var next;
 
+    var kind = [];
+    t.dice.forEach(function (v, k) { if (v === t.dice[i]) kind.push(k); });
+
     if (sel.indexOf(i) < 0) {
       var plus = sel.concat([i]);
-      if (scoreOf(plus) > 0) {
+      if (kind.length >= 3) {
+        // Three or more of a kind: pick the whole set (any already picked stay). For four or
+        // five 1s or 5s, only up to three: the rest score the same as single 1s or 5s.
+        var face = t.dice[i];
+        var cap = (face === 1 || face === 5) && kind.length < 6 ? 3 : kind.length;
+        var have = kind.filter(function (k) { return sel.indexOf(k) >= 0; }).length;
+        next = plus;
+        kind.forEach(function (k) {
+          if (have + 1 < cap && next.indexOf(k) < 0) { next = next.concat([k]); have++; }
+        });
+      } else if (scoreOf(plus) > 0) {
         next = plus;
       } else {
         var group = null;

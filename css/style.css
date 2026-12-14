@@ -1764,6 +1764,7 @@ select:focus, input[type=text]:focus { outline: 2px solid var(--gold); outline-o
 .rules { padding-left: 1.2rem; margin: 0; display: grid; gap: 6px; }
 .rules-scoring { margin: 16px 0 10px; border-top: 1px solid var(--line); padding-top: 10px; }
 .rules-scoring summary { cursor: pointer; color: var(--gold-2); font: 700 1rem var(--font-heading); }
+.rules-app { margin: 0 0 8px; border-top: 1px solid var(--line); padding-top: 10px; color: var(--gold-2); font: 700 1rem var(--font-heading); }   /* this app's own controls, after the game's rules */
 #log-full { overflow: visible; }
 
 .highlights { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }

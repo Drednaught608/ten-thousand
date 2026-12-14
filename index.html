@@ -78,7 +78,7 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="css/style.css?v=37">
+  <link rel="stylesheet" href="css/style.css?v=38">
 </head>
 <body>
   <!-- The Starlight theme's moving sky: an aurora down each side (CSS), and twinkling and shooting stars and the moon drawn by js/sky.js (hidden in other themes) -->
@@ -265,13 +265,13 @@
       <div class="dialog-body">
         <h2>How to play Ten Thousand</h2>
         <ol class="rules">
-          <li>On your turn, roll all six dice.</li>
-          <li>Scoring dice (<strong>pointers</strong>) get <strong>set aside</strong>. With nothing selected, Roll and Bank keep every scoring die. Click dice to pick only the ones you want to keep instead; the others are rolled again. A die that only scores as part of a group (three of a kind, a straight) selects and deselects its whole group; 1s and 5s are picked one at a time.</li>
-          <li>Then either <strong>roll</strong> the remaining dice to try for more points, or <strong>bank</strong> your turn total and pass the dice.</li>
+          <li>Players take turns rolling six dice, racing to 10,000 points.</li>
+          <li>After each roll, <strong>set aside</strong> at least one scoring die (a <strong>pointer</strong>).</li>
+          <li>Then either <strong>roll</strong> the remaining dice for more points, or <strong>bank</strong> your turn total and pass the dice.</li>
           <li>If a roll has no scoring dice, you <strong>bust</strong> and lose every point from that turn.</li>
-          <li><strong>All pointers:</strong> if every die in a roll scores, set them all aside and roll all six again to keep building your turn.</li>
-          <li><strong>Opening minimum:</strong> your first bank must be at least the opening minimum (750 by default) to get on the board.</li>
-          <li>When a player reaches the target (10,000), everyone else gets one final turn. Highest score wins.</li>
+          <li><strong>All pointers:</strong> once all six dice are set aside, roll all six again and keep building your turn.</li>
+          <li><strong>Opening minimum:</strong> your first bank must meet the opening minimum to get on the board, typically 750 points.</li>
+          <li>When someone reaches 10,000, everyone else gets one final turn. Highest score wins.</li>
         </ol>
         <details class="rules-scoring" id="rules-scoring">
           <summary>Scoring</summary>
@@ -291,7 +291,13 @@
         <p class="muted small-text">Three pairs don't score. Combinations only count within a single roll. Four or five 1s aren't special: three 1s score 1,000 and each extra 1 scores 100.</p>
           </div>
         </details>
-        <p class="muted small-text">Your game is saved in this browser automatically, so you can close the tab and pick up where you left off.</p>
+        <h3 class="rules-app">Playing here</h3>
+        <ul class="rules">
+          <li>With no dice picked, <strong>Roll</strong> and <strong>Bank</strong> keep every scoring die.</li>
+          <li>To keep only some, click those dice; the rest are rolled again. Clicking one of three or more of a kind picks the whole set, and you can click dice in it to take them off one at a time. With four or five 1s or 5s, a click picks three, since the rest score the same as single 1s and 5s. A die that only scores in a straight picks the straight.</li>
+          <li>The target and opening minimum can be changed under <strong>New game</strong>.</li>
+          <li>Your game saves in this browser as you play, so you can close it and pick up where you left off.</li>
+        </ul>
       </div>
       <div class="dialog-actions">
         <button type="submit" class="btn primary" value="close">Got it</button>
@@ -402,15 +408,15 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="js/scoring.js?v=37"></script>
-  <script src="js/storage.js?v=37"></script>
-  <script src="js/game.js?v=37"></script>
-  <script src="js/ai.js?v=37"></script>
-  <script src="js/dice.js?v=37"></script>
-  <script src="sounds/sounds.js?v=37"></script>
-  <script src="js/sound.js?v=37"></script>
-  <script src="js/app.js?v=37"></script>
-  <script src="js/dev.js?v=37"></script>
-  <script src="js/sky.js?v=37"></script>
+  <script src="js/scoring.js?v=38"></script>
+  <script src="js/storage.js?v=38"></script>
+  <script src="js/game.js?v=38"></script>
+  <script src="js/ai.js?v=38"></script>
+  <script src="js/dice.js?v=38"></script>
+  <script src="sounds/sounds.js?v=38"></script>
+  <script src="js/sound.js?v=38"></script>
+  <script src="js/app.js?v=38"></script>
+  <script src="js/dev.js?v=38"></script>
+  <script src="js/sky.js?v=38"></script>
 </body>
 </html>

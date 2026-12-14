@@ -26,7 +26,7 @@ Roll six dice, set aside the ones that score, and either roll the rest to build 
 
 ### Controls
 
-- Click dice to pick which to keep; the rest are rolled again. Dice that only score together (three 3s, a straight) are picked as a group. Dice that don't score are dimmed.
+- Click dice to pick which to keep; the rest are rolled again. Clicking one of three or more of a kind picks the whole set (take off any you don't want one at a time); with four or five 1s or 5s it picks three, since the rest score as singles. A die that only scores in a straight picks the straight. Dice that don't score are dimmed.
 - With nothing picked, **Roll** keeps every scoring die, and **Bank** banks them all.
 - Keyboard: `1`–`6` pick dice, `R` roll, `B` bank.
 - The header has two buttons: the speaker (steps through high, medium, low and mute) and the ☰ menu (**New game**, **Records**, **How to play**, **Settings**, and on phones **Game log** and **Scoring**).

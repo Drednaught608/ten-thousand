@@ -137,10 +137,57 @@ describe('keeping dice', () => {
 describe('group selection', () => {
   const click = (st, i) => { G.toggle(st, i); return st.turn.selected.slice(); };
   let st = table([5, 5, 5, 2, 3, 4]);
-  eq('a single 5 selects alone', click(st, 0), [0]);
-  eq('second 5', click(st, 1), [0, 1]);
-  eq('third 5', click(st, 2), [0, 1, 2]);
+  eq('a 5 of three picks all three', click(st, 0), [0, 1, 2]);
   eq('deselect one 5', click(st, 1), [0, 2]);
+  eq('deselect another', click(st, 0), [2]);
+  eq('picking a 5 again picks the set again', click(st, 1), [0, 1, 2]);
+
+  st = table([1, 1, 1, 1, 6, 3]);
+  eq('four 1s: one click picks three, the one clicked included', click(st, 3), [0, 1, 3]);
+  eq('four 1s: the fourth adds alone', click(st, 2), [0, 1, 2, 3]);
+  eq('four 1s: they come off one at a time', click(st, 3), [0, 1, 2]);
+  eq('four 1s: down to one', (click(st, 0), click(st, 1)), [2]);
+  eq('four 1s: picking another fills back up to three', click(st, 3), [0, 2, 3]);
+
+  st = table([5, 5, 5, 5, 5, 2]);
+  eq('five 5s: one click picks three', click(st, 4), [0, 1, 4]);
+  eq('five 5s: then one at a time', click(st, 2), [0, 1, 2, 4]);
+
+  st = table([1, 1, 1, 1, 1, 1]);
+  eq('six 1s: one click picks all six (10,000)', click(st, 2), [0, 1, 2, 3, 4, 5]);
+  st = table([5, 5, 5, 5, 5, 5]);
+  eq('six 5s: all six too', click(st, 0), [0, 1, 2, 3, 4, 5]);
+
+  // Taking 1s and 5s off a set always goes one die at a time, down to none,
+  // since any number of 1s or 5s still scores.
+  const offOneByOne = (faces, pickAt) => {
+    const s = table(faces);
+    click(s, pickAt);
+    const counts = [];
+    while (s.turn.selected.length) {
+      click(s, s.turn.selected[0]);
+      counts.push(s.turn.selected.length);
+    }
+    return counts;
+  };
+  eq('three 1s come off one at a time', offOneByOne([1, 1, 1, 2, 3, 4], 0), [2, 1, 0]);
+  eq('three 5s come off one at a time', offOneByOne([2, 5, 5, 3, 5, 4], 1), [2, 1, 0]);
+  st = table([1, 1, 1, 1, 1, 2]);
+  click(st, 0); click(st, 3); click(st, 4);
+  eq('five 1s, all picked', st.turn.selected, [0, 1, 2, 3, 4]);
+  eq('five 1s come off one at a time', (() => { const c = []; while (st.turn.selected.length) { click(st, st.turn.selected[0]); c.push(st.turn.selected.length); } return c; })(), [4, 3, 2, 1, 0]);
+  eq('six 1s come off one at a time', offOneByOne([1, 1, 1, 1, 1, 1], 2), [5, 4, 3, 2, 1, 0]);
+  eq('six 5s come off one at a time', offOneByOne([5, 5, 5, 5, 5, 5], 2), [5, 4, 3, 2, 1, 0]);
+
+  st = table([1, 1, 1, 4, 4, 4]);
+  click(st, 0); click(st, 3);
+  eq('three 1s and three 4s picked', st.turn.selected, [0, 1, 2, 3, 4, 5]);
+  eq('a 1 comes off alone, the 4s stay', click(st, 1), [0, 2, 3, 4, 5]);
+  eq('and another', click(st, 0), [2, 3, 4, 5]);
+
+  st = table([1, 5, 2, 6, 3, 2]);
+  eq('a lone 1 still picks alone', click(st, 0), [0]);
+  eq('a lone 5 too', click(st, 1), [0, 1]);
 
   st = table([3, 2, 3, 4, 3, 6]);
   eq('a 3 selects its group', click(st, 2), [0, 2, 4]);
@@ -152,10 +199,30 @@ describe('group selection', () => {
   eq('group leaves the 5 behind', click(st, 4), [1]);
 
   st = table([2, 2, 6, 2, 2, 3]);
-  eq('smallest group of 2s', click(st, 3), [0, 1, 3]);
-  eq('fourth 2 adds alone', click(st, 4), [0, 1, 3, 4]);
+  eq('four 2s: one click picks all four', click(st, 3), [0, 1, 3, 4]);
   eq('remove one of four', click(st, 0), [1, 3, 4]);
   eq('breaking the triple drops it', click(st, 1), []);
+
+  st = table([6, 6, 2, 6, 6, 3]);
+  eq('four 6s: any one picks all four', click(st, 4), [0, 1, 3, 4]);
+  eq('four 6s: one comes off', click(st, 0), [1, 3, 4]);
+  eq('four 6s: then two 6s can\'t score, so all come off', click(st, 1), []);
+
+  st = table([5, 2, 5, 5, 5, 3]);
+  eq('four 5s: one click picks three', click(st, 3), [0, 2, 3]);
+  eq('four 5s: the fourth adds alone', click(st, 4), [0, 2, 3, 4]);
+  eq('four 5s: one comes off', click(st, 0), [2, 3, 4]);
+  eq('four 5s: another comes off alone (two 5s score)', click(st, 2), [3, 4]);
+  eq('four 5s: and another (one 5 scores)', click(st, 3), [4]);
+  eq('four 5s: picking one again fills up to three', click(st, 0), [0, 2, 4]);
+
+  st = table([3, 3, 3, 3, 3, 1]);
+  eq('five 3s: any one picks all five', click(st, 2), [0, 1, 2, 3, 4]);
+
+  st = table([2, 2, 2, 1, 4, 6]);
+  click(st, 3);
+  eq('a set joins a picked 1', click(st, 0), [0, 1, 2, 3]);
+  eq('breaking the set keeps the 1', click(st, 1), [3]);
 
   st = table([4, 2, 6, 1, 5, 3]);
   eq('a 2 selects the straight', click(st, 1), [0, 1, 2, 3, 4, 5]);
@@ -169,7 +236,8 @@ describe('group selection', () => {
   eq('and off', click(st, 1), []);
 
   st = table([4, 4, 4, 4, 4, 4]);
-  eq('six 4s: smallest group is three', click(st, 5).length, 3);
+  eq('six 4s: one click picks all six', click(st, 5).length, 6);
+  eq('and one comes off alone', click(st, 0).length, 5);
 });
 
 // ---------------------------------------------------------------- loading saves

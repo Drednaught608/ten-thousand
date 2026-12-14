@@ -65,16 +65,22 @@
   function rand(a, b) { return a + Math.random() * (b - a); }
 
   function makeStars() {
-    var count = Math.round(width * height / AREA_PER_STAR);
     stars = [];
+    scatter(0, 0, width, height);
+    glareStars();
+  }
+
+  /** Scatter stars over a part of the sky (x0, y0 to x1, y1), as thickly as everywhere else. */
+  function scatter(x0, y0, x1, y1) {
+    var count = Math.round(Math.max(0, x1 - x0) * Math.max(0, y1 - y0) / AREA_PER_STAR);
     for (var i = 0; i < count; i++) {
       // Mostly tiny stars, some medium, a few bright ones.
       var roll = Math.random();
       var r = roll < .74 ? rand(.35, .75) : roll < .95 ? rand(.75, 1.25) : rand(1.25, 1.9);
       var bright = Math.min(1, (r - .35) / 1.4);          // 0 faint .. 1 bright
       stars.push({
-        x: Math.random() * width,
-        y: Math.random() * height,
+        x: rand(x0, x1),
+        y: rand(y0, y1),
         r: r,
         bright: bright,
         seen: 1,                                           // how much of it the moon's glare leaves (see glareStars)
@@ -88,7 +94,6 @@
         cf: rand(.6, 1.6), cp: rand(0, 6.3)
       });
     }
-    glareStars();
   }
 
   /** A new shooting star: somewhere on screen, heading any way, with its own speed and streak. */
@@ -146,14 +151,21 @@
     // where the moon's disc is cut out of them.
     var box = sky.getBoundingClientRect();
     var w = Math.round(box.width) || window.innerWidth, h = Math.round(box.height) || window.innerHeight;
-    // A small change (a scrollbar coming or going, a phone's toolbar) keeps the same stars, so
-    // the sky doesn't jump; a real resize scatters a new set to fill it.
+    // A small change (a scrollbar coming or going, a phone's toolbar sliding away) keeps the same
+    // stars, so the sky doesn't jump, and scatters new ones over any part that's newly showing,
+    // so no strip is left bare. A real resize scatters a new set to fill it.
     var small = stars.length && Math.abs(w - width) <= 40 && Math.abs(h - height) <= 120;
+    var oldW = width, oldH = height;
     width = w; height = h;
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (!small) makeStars();
+    else {
+      if (h > oldH) scatter(0, oldH, w, h);                    // taller: the strip along the bottom
+      if (w > oldW) scatter(oldW, 0, w, Math.min(h, oldH));    // wider: the strip down the side
+      glareStars();
+    }
     draw(performance.now());
   }
 
@@ -621,9 +633,12 @@
       sky.insertBefore(canvas, sky.firstChild);
       ctx = canvas.getContext('2d');
       resize();
-      // The sky changes width without the window resizing when the page's scrollbar comes or goes.
+      // The sky can change size without the window resizing: wider or narrower when the page's
+      // scrollbar comes or goes, taller when the game measures the screen's real height (see
+      // .sky in css/style.css). Redrawn at the new size so the stars are never stretched.
       if (window.ResizeObserver) new ResizeObserver(function () {
-        if (Math.round(sky.getBoundingClientRect().width) !== width) { resize(); placeMoon(); }
+        var box = sky.getBoundingClientRect();
+        if (Math.round(box.width) !== width || Math.round(box.height) !== height) { resize(); placeMoon(); }
       }).observe(sky);
     }
     if (!raf && !document.hidden) raf = requestAnimationFrame(frame);

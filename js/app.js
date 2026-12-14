@@ -679,7 +679,9 @@
   function doBank() {
     var res = G.bank(state);
     if (!res) return;
-    toast(res.player + ' banked ' + fmt(res.banked) + '.');
+    // A bank that ends the game goes straight to the results, which show the scores, so no
+    // "banked" message (or pass sound) over them.
+    if (!state.over) toast(res.player + ' banked ' + fmt(res.banked) + '.');
     if (!state.over) Sound.play('pass');
     if (res.finalTriggered && !state.over) holdForBanner('Final round!', 'final', 1900);
     afterTurnChange();

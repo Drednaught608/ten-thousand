@@ -409,6 +409,9 @@ html[data-theme="starlight"] .topbar .topnav .btn { font-family: var(--font-head
 html[data-theme="starlight"] .sky {
   display: block;
   position: fixed; inset: 0;
+  /* At least the screen's real height as js/app.js measures it: the installed iPhone app can
+     report the screen short when it first opens, which left a bare strip at the bottom. */
+  min-height: var(--app-height, 0px);
   z-index: 0;
   overflow: hidden;
   pointer-events: none;

@@ -276,11 +276,24 @@ html.ios-app { background-color: var(--bar); }
    tab doesn't do this, so the gap is only added here. Raise it if the fade still reaches them. */
 html.ios-app { --top-gap: 24px; }
 
-/* Tapping and holding dice or buttons shouldn't select text or pop up the iOS callout. */
-.table, .die, .btn, .kept, .turn-summary {
+/* Tapping and holding dice or buttons shouldn't select text or pop up the iOS callout. Nor the
+   rest of the dice table (its "roll the dice!" message, banners and score pops) or the title. */
+.table-wrap, .table, .die, .btn, .kept, .turn-summary, .brand {
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
+}
+/* Hover styles (a gold border, a lifted die, a highlighted menu item) are only for a mouse or
+   trackpad: they're each inside @media (hover: hover) below. On a touch screen a tap counts as a
+   hover and it stays stuck after the tap, which looked like the keyboard's focus glow. Phones'
+   grey flash on a tap is off too. The press-down on :active and the keyboard's :focus-visible
+   rings are unchanged. */
+html { -webkit-tap-highlight-color: transparent; }
+/* On a touch screen (phones and tablets) no text selects at all, so a long press anywhere is
+   just a press, like in an app. Text boxes (players' names) still select and edit as normal. */
+@media (hover: none) and (pointer: coarse) {
+  body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  input, textarea { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 }
 
 body {
@@ -399,6 +412,26 @@ html[data-theme="starlight"] .brand h1::before {
   background: linear-gradient(90deg, transparent, rgba(150, 168, 255, .1) 10%, rgba(150, 168, 255, .1) 90%, transparent);
   filter: blur(7px);
   pointer-events: none;
+}
+/* Tapping the title brightens its glow for a moment, then lets it settle back (js/app.js):
+   a brighter copy of the glow above, faded in and out, and the letters' own glow swelling. */
+html[data-theme="starlight"] .brand h1::after {
+  content: "";
+  position: absolute;
+  inset: -4px -12px;
+  z-index: -1;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, rgba(160, 178, 255, .16) 12%, rgba(160, 178, 255, .16) 88%, transparent);
+  filter: blur(9px);
+  opacity: 0;
+  pointer-events: none;
+}
+html[data-theme="starlight"] .brand h1.glowing::after { animation: title-glow 1.1s ease-in-out; }
+html[data-theme="starlight"] .brand h1.glowing { animation: title-glow-text 1.1s ease-in-out; }
+@keyframes title-glow { 0%, 100% { opacity: 0; } 30% { opacity: 1; } }
+@keyframes title-glow-text {
+  0%, 100% { text-shadow: 0 0 8px rgba(169, 184, 255, .35); }
+  30% { text-shadow: 0 0 10px rgba(180, 194, 255, .5); }
 }
 html[data-theme="starlight"] .topbar .topnav .btn { font-family: var(--font-heading); font-weight: 600; }   /* rounded, like the headings */
 
@@ -662,8 +695,12 @@ html[data-theme="doodle"] .btn.bank {
   box-shadow: 3px 3px 0 var(--line);
   transform: rotate(.9deg);
 }
-html[data-theme="doodle"] .btn.primary:hover:not(:disabled) { background: repeating-linear-gradient(-55deg, rgba(255, 255, 255, .38) 0 2px, transparent 2px 7px), #ffdc66; }
-html[data-theme="doodle"] .btn.bank:hover:not(:disabled) { background: repeating-linear-gradient(-55deg, rgba(255, 255, 255, .38) 0 2px, transparent 2px 7px), #94e8c6; }
+@media (hover: hover) {
+  html[data-theme="doodle"] .btn.primary:hover:not(:disabled) { background: repeating-linear-gradient(-55deg, rgba(255, 255, 255, .38) 0 2px, transparent 2px 7px), #ffdc66; }
+}
+@media (hover: hover) {
+  html[data-theme="doodle"] .btn.bank:hover:not(:disabled) { background: repeating-linear-gradient(-55deg, rgba(255, 255, 255, .38) 0 2px, transparent 2px 7px), #94e8c6; }
+}
 html[data-theme="doodle"] .btn.primary:active:not(:disabled) { transform: rotate(-1deg) translate(2px, 2px); box-shadow: 1px 1px 0 var(--line); }
 html[data-theme="doodle"] .btn.bank:active:not(:disabled) { transform: rotate(.9deg) translate(2px, 2px); box-shadow: 1px 1px 0 var(--line); }
 /* Like the buttons, the boxes' 1px thicker outlines come out of their padding, so the game is the
@@ -686,9 +723,13 @@ html[data-theme="doodle"] .dev-rig {
   color: var(--dev-fg);
   font-weight: 600;
 }
-html[data-theme="doodle"] .dev-rig:hover:not(:disabled) { border-color: #6236c9; background: #ede2ff; }
+@media (hover: hover) {
+  html[data-theme="doodle"] .dev-rig:hover:not(:disabled) { border-color: #6236c9; background: #ede2ff; }
+}
 html[data-theme="doodle"] .dev-face { border: 2px solid var(--dev-border); border-radius: var(--wobble-sm); background: #fbf8ff; }
-html[data-theme="doodle"] .dev-face:hover { border-color: #6236c9; }
+@media (hover: hover) {
+  html[data-theme="doodle"] .dev-face:hover { border-color: #6236c9; }
+}
 html[data-theme="doodle"] .dev-pick-label { font-weight: 700; }
 html[data-theme="doodle"] .dev-pill { border-width: 2px; border-radius: var(--wobble-sm); }
 html[data-theme="doodle"] .table-wrap { border: 2px solid var(--line); box-shadow: 5px 5px 0 var(--line); }
@@ -697,10 +738,14 @@ html[data-theme="doodle"] .topbar { border-bottom-width: 2px; margin-bottom: -1p
    crayon icons show, and the menu that drops from it is a white sheet of paper. */
 html[data-theme="doodle"] .brand h1 { color: #fff8ea; text-shadow: 1px 1px 0 rgba(45, 42, 38, .45); }
 html[data-theme="doodle"] .topbar .icon-btn { background: #fffdf8; box-shadow: 2px 2px 0 var(--line); }
-html[data-theme="doodle"] .topbar .icon-btn:hover:not(:disabled) { background: #fff6dc; }
+@media (hover: hover) {
+  html[data-theme="doodle"] .topbar .icon-btn:hover:not(:disabled) { background: #fff6dc; }
+}
 html[data-theme="doodle"] .topbar .topnav .btn { color: #fff8ea; }   /* the menu is the bar's brown, so cream handwriting */
-html[data-theme="doodle"] .topbar .topnav .btn:hover:not(:disabled),
 html[data-theme="doodle"] .topbar .topnav .btn:focus-visible { background: rgba(255, 248, 234, .16); }
+@media (hover: hover) {
+  html[data-theme="doodle"] .topbar .topnav .btn:hover:not(:disabled) { background: rgba(255, 248, 234, .16); }
+}
 html[data-theme="doodle"] .topnav .menu-sep { border-top-color: rgba(255, 248, 234, .35); }
 /* A single crayon smiley drawn next to the title. */
 html[data-theme="doodle"] .brand h1::after {
@@ -710,8 +755,28 @@ html[data-theme="doodle"] .brand h1::after {
   margin-left: .3em;
   vertical-align: -.18em;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 4 C30 3 37 11 36 21 C35 31 27 37 19 36 C10 35 3 28 4 19 C5 10 11 5 21 5' fill='%23ffe066' stroke='%23fff3c4' stroke-width='2.6'/%3E%3Cpath d='M14 15 v3 M26 15 v3' stroke='%232d2a26' stroke-width='3'/%3E%3Cpath d='M12 23 q8 9 16 0' stroke='%232d2a26' stroke-width='2.6'/%3E%3Cpath d='M9 22 h3 M28 22 h3' stroke='%23ff8a8a' stroke-width='2.4'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
-  transform: rotate(-8deg);
+  /* Tilted, and (while hopping) lifted and squashed through these values, see below. */
+  transform: translateY(var(--smiley-lift, 0px)) rotate(var(--smiley-turn, -8deg)) scale(var(--smiley-sx, 1), var(--smiley-sy, 1));
 }
+/* Tapping the smiley makes it hop and spin a full turn, landing at its usual tilt with a little
+   squash (js/app.js). The hop animates these values rather than the transform itself: a moving
+   transform is handed to the graphics card, which draws the smiley a fraction of a pixel off from
+   how the page draws it at rest, so it nudged sideways as each hop ended. Animated values like
+   these are drawn by the page every frame, exactly as at rest. */
+@property --smiley-turn { syntax: '<angle>'; inherits: false; initial-value: -8deg; }
+@property --smiley-lift { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --smiley-sx { syntax: '<number>'; inherits: false; initial-value: 1; }
+@property --smiley-sy { syntax: '<number>'; inherits: false; initial-value: 1; }
+html[data-theme="doodle"] .brand h1.hopping::after { animation: smiley-hop .65s ease-in-out; }
+@keyframes smiley-hop {
+  0% { --smiley-lift: 0px; --smiley-turn: -8deg; --smiley-sx: 1; --smiley-sy: 1; }
+  12% { --smiley-lift: 1px; --smiley-turn: -8deg; --smiley-sx: 1.1; --smiley-sy: .9; }
+  45% { --smiley-lift: -4px; --smiley-turn: 172deg; --smiley-sx: .97; --smiley-sy: 1.03; }
+  72% { --smiley-lift: 0px; --smiley-turn: 352deg; --smiley-sx: 1.1; --smiley-sy: .9; }
+  86% { --smiley-lift: -.5px; --smiley-turn: 352deg; --smiley-sx: .98; --smiley-sy: 1.02; }
+  100% { --smiley-lift: 0px; --smiley-turn: 352deg; --smiley-sx: 1; --smiley-sy: 1; }
+}
+@media (prefers-reduced-motion: reduce) { html[data-theme="doodle"] .brand h1.hopping::after { animation: none; } }
 /* A spiral binding along the top edge, as on a sketchpad. */
 html[data-theme="doodle"] .topbar::after {
   content: "";
@@ -816,7 +881,7 @@ body::before {
   z-index: 30;
   pointer-events: none;
 }
-.brand { display: flex; align-items: center; gap: 10px; }
+.brand { display: flex; align-items: center; gap: 10px; cursor: default; }   /* a plain arrow: no hand, no text cursor */
 .brand h1 { margin: 0; font-size: 1.5rem; color: var(--heading); }
 .brand-die {
   width: 26px; height: 26px; border-radius: 6px;
@@ -825,9 +890,26 @@ body::before {
     radial-gradient(circle at 50% 50%, var(--pip-one) 0 3px, transparent 3.5px),
     radial-gradient(circle at 72% 72%, var(--pip) 0 3px, transparent 3.5px),
     var(--die-face);
-  transform: rotate(-10deg);
+  transform: translate(var(--die-x, 0px), var(--die-y, 0px)) rotate(var(--die-turn, -10deg));   /* (shaken through these, below) */
   box-shadow: 0 2px 6px rgba(0, 0, 0, .5);
 }
+/* Tapping the title's die shakes it (js/app.js): a quick wobble about its usual tilt. Like the
+   Doodle smiley's hop, it animates these values rather than the transform, so the page draws
+   every frame and the die doesn't nudge sideways as the shake ends. */
+@property --die-x { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --die-y { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --die-turn { syntax: '<angle>'; inherits: false; initial-value: -10deg; }
+.brand-die.shaking { animation: die-shake .6s cubic-bezier(.36, .07, .19, .97); }
+@keyframes die-shake {
+  0%, 100% { --die-x: 0px; --die-y: 0px; --die-turn: -10deg; }
+  15% { --die-x: -2px; --die-y: 1px; --die-turn: -26deg; }
+  30% { --die-x: 2px; --die-y: -1px; --die-turn: 8deg; }
+  45% { --die-x: -2px; --die-y: 0px; --die-turn: -24deg; }
+  60% { --die-x: 1px; --die-y: 1px; --die-turn: 2deg; }
+  75% { --die-x: -1px; --die-y: 0px; --die-turn: -16deg; }
+  90% { --die-x: 0px; --die-y: 0px; --die-turn: -7deg; }
+}
+@media (prefers-reduced-motion: reduce) { .brand-die.shaking { animation: none; } }
 /* The header has two controls: the volume button and the menu, which drops down at every size. */
 .topbar { position: relative; z-index: 20; flex-wrap: nowrap; }
 /* The menu slides down from behind the bar: a cover in the bar's colour sits over the menu while it
@@ -885,11 +967,19 @@ body::before {
   border-color: transparent;
 }
 .topbar .topnav .btn[hidden] { display: none; }
-.topbar .topnav .btn:hover:not(:disabled), .topbar .topnav .btn:focus-visible {
+.topbar .topnav .btn:focus-visible {
   background: var(--panel-2);
   /* A tint of the text colour shows on any theme's bar (where supported). */
   background: color-mix(in srgb, var(--text) 9%, transparent);
   border-color: transparent;
+}
+@media (hover: hover) {
+  .topbar .topnav .btn:hover:not(:disabled) {
+    background: var(--panel-2);
+    /* A tint of the text colour shows on any theme's bar (where supported). */
+    background: color-mix(in srgb, var(--text) 9%, transparent);
+    border-color: transparent;
+  }
 }
 .topnav .mi { width: 18px; height: 18px; flex: none; color: var(--muted); }
 .topnav .dev-btn .mi { color: inherit; }
@@ -916,7 +1006,9 @@ body::before {
   cursor: pointer;
   transition: transform .08s, background .15s, border-color .15s, opacity .15s;
 }
-.btn:hover:not(:disabled) { border-color: var(--gold); }
+@media (hover: hover) {
+  .btn:hover:not(:disabled) { border-color: var(--gold); }
+}
 .btn:active:not(:disabled) { transform: translateY(1px); }
 .btn:disabled { opacity: .4; cursor: not-allowed; }
 .btn:focus-visible { outline: 3px solid var(--gold-2); outline-offset: 2px; }
@@ -929,14 +1021,18 @@ body::before {
   border-color: var(--primary-border);
   box-shadow: 0 3px 0 var(--primary-edge), 0 6px 14px var(--button-shadow);
 }
-.btn.primary:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-edge); }
+@media (hover: hover) {
+  .btn.primary:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-edge); }
+}
 .btn.bank {
   background: var(--bank-bg);
   color: var(--bank-fg);
   border-color: var(--bank-border);
   box-shadow: 0 3px 0 var(--bank-edge), 0 6px 14px var(--button-shadow);
 }
-.btn.bank:hover:not(:disabled) { background: var(--bank-hover); border-color: var(--bank-edge); }
+@media (hover: hover) {
+  .btn.bank:hover:not(:disabled) { background: var(--bank-hover); border-color: var(--bank-edge); }
+}
 .icon-btn { display: inline-flex; align-items: center; justify-content: center; padding: 6px 8px; }
 .icon-btn svg { width: 20px; height: 20px; display: block; }
 .btn.danger { color: var(--red); border-color: rgba(224, 82, 74, .5); }
@@ -1239,10 +1335,16 @@ body::before {
 }
 .die.locked { cursor: default; }
 .die:focus-visible { outline: 3px solid var(--gold-2); outline-offset: 10px; border-radius: 10px; }
-.die:hover:not(.locked) { transform: translate(var(--jx, 0px), calc(var(--jy, 0px) - 3px)) rotate(var(--rz, 0deg)); }
-.die.selected,
-.die.selected:hover:not(.locked) {
+@media (hover: hover) {
+  .die:hover:not(.locked) { transform: translate(var(--jx, 0px), calc(var(--jy, 0px) - 3px)) rotate(var(--rz, 0deg)); }
+}
+.die.selected {
   transform: translate(var(--jx, 0px), calc(var(--jy, 0px) - 12px)) rotate(var(--rz, 0deg)) scale(1.07);
+}
+@media (hover: hover) {
+  .die.selected:hover:not(.locked) {
+    transform: translate(var(--jx, 0px), calc(var(--jy, 0px) - 12px)) rotate(var(--rz, 0deg)) scale(1.07);
+  }
 }
 .die.dead:not(.selected) .face, .die.dead:not(.selected) .core { filter: brightness(.78) saturate(.6); }
 
@@ -1414,6 +1516,16 @@ body::before {
 /* ---------------------------------------------------------------- controls */
 
 .controls { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+/* Roll and Bank keep one width while their labels change ("Roll 6 dice", "Keep scoring & roll
+   2", "Pass the dice"...; "Bank", "Bank 12,850", "Results"): an invisible copy of the longest
+   label sets it, in whatever font the theme uses (and at any text size). Wider screens only; on
+   phones the buttons already fill fixed columns. */
+@media (min-width: 761px) {
+  #btn-roll, #btn-bank { display: inline-grid; justify-items: center; align-content: center; }
+  #btn-roll::before, #btn-bank::before { height: 0; overflow: hidden; visibility: hidden; }
+  #btn-roll::before { content: "Keep scoring & roll 6"; }
+  #btn-bank::before { content: "Bank 888,888"; }   /* (a digit to spare: some fonts' digits vary in width) */
+}
 .hint { min-height: 1.3em; margin: -4px 0 0; text-align: center; color: var(--bad); font-size: .9rem; line-height: 1.3; }
 .keys { text-align: center; margin: 0; }
 html.hide-help .keys, html.hide-help .help-text { display: none; }   /* Help text turned off in Settings */
@@ -1491,6 +1603,12 @@ input[type=text]::placeholder { color: var(--muted); opacity: .75; }
   background: var(--panel);
 }
 .dialog-actions .danger { margin-right: auto; }
+/* Settings: the game's version, small and out of the way, across from Done (js/app.js). */
+.app-version {
+  margin-right: auto; align-self: center;
+  font-size: .72rem; color: var(--muted); opacity: .7;
+  font-variant-numeric: tabular-nums; letter-spacing: .02em;
+}
 
 .field-row { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
 .field-row label { display: flex; flex-direction: column; gap: 4px; font-size: .8rem; color: var(--muted); }
@@ -1550,7 +1668,9 @@ input[type=text]::placeholder { color: var(--muted); opacity: .75; }
 .theme-opt input[value="doodle"] ~ .theme-swatch .sw-bar { background: #8d623d; }
 .theme-opt input[value="doodle"] ~ .theme-swatch .sw-panel,
 .theme-opt input[value="doodle"] ~ .theme-swatch .sw-dot { outline: 1.5px solid #2d2a26; }
-.theme-opt:hover .theme-swatch { border-color: var(--muted); }
+@media (hover: hover) {
+  .theme-opt:hover .theme-swatch { border-color: var(--muted); }
+}
 /* The chosen theme: a thick accent ring, lifted a little, with a check badge, so it's plain in
    every theme (Doodle outlines every swatch in ink). */
 .theme-opt input:checked ~ .theme-swatch {
@@ -1603,14 +1723,19 @@ select:focus, input[type=text]:focus { outline: 2px solid var(--gold); outline-o
 .ng-num .ng-grip { opacity: .5; transition: opacity .12s; }
 .ng-players:not(.reorderable) .ng-num .ng-grip { display: none; }
 .reorderable .ng-num { width: 40px; height: 28px; border-radius: 999px; }   /* a pill: grip, then number */
-.reorderable .ng-num:hover .ng-grip, .ng-row.dragging .ng-num .ng-grip { opacity: 1; }
+.ng-row.dragging .ng-num .ng-grip { opacity: 1; }
+@media (hover: hover) {
+  .reorderable .ng-num:hover .ng-grip { opacity: 1; }
+}
 .ng-order-hint .ng-grip { vertical-align: -1px; margin: 0 1px; opacity: .8; }
 /* The number is the handle for changing the turn order (js/app.js: bindRowDrag). A finger on it
    drags the row instead of scrolling the popup. */
 .ng-players { position: relative; }
 .ng-row { position: relative; transition: transform .16s ease; }
 .reorderable .ng-num { cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; }
-.reorderable .ng-num:hover { box-shadow: 0 0 0 2px var(--gold); }
+@media (hover: hover) {
+  .reorderable .ng-num:hover { box-shadow: 0 0 0 2px var(--gold); }
+}
 .ng-num:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .ng-row.dragging {   /* lifted: on its own card of the popup's colour, so it reads clearly over the rows it passes */
   z-index: 2; transition: none;
@@ -1698,7 +1823,9 @@ select:focus, input[type=text]:focus { outline: 2px solid var(--gold); outline-o
   border-radius: 10px;
   cursor: pointer;
 }
-.dev-face:hover { border-color: var(--gold); }
+@media (hover: hover) {
+  .dev-face:hover { border-color: var(--gold); }
+}
 .dev-face.unused { opacity: .35; }
 .dev-face .mini-die { width: 32px; height: 32px; padding: 5px; animation: none; }
 .dev-random { font: 700 1.3rem Georgia, serif; color: var(--muted); }
@@ -1720,7 +1847,9 @@ select:focus, input[type=text]:focus { outline: 2px solid var(--gold); outline-o
   font: 600 .7rem/1.1 system-ui, sans-serif;
   cursor: pointer;
 }
-.dev-rig:hover:not(:disabled) { border-color: var(--gold); }
+@media (hover: hover) {
+  .dev-rig:hover:not(:disabled) { border-color: var(--gold); }
+}
 .dev-rig:disabled { opacity: .45; cursor: default; }
 .dev-rig-dice { display: flex; gap: 2px; }
 .dev-rig .mini-die { width: 18px; height: 18px; padding: 3px; border-radius: 4px; animation: none; box-shadow: 0 1px 2px rgba(0, 0, 0, .45); }

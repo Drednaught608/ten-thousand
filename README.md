@@ -47,6 +47,8 @@ All settings are remembered and apply straight away:
 - **Computer speed:** Relaxed, Normal or Fast.
 - **Help text:** show or hide the keyboard shortcuts line and the "Dice you set aside appear here" note.
 
+The game's version ("v37") shows small in the bottom corner of Settings, so you can check which one a phone or the installed app is running. It's the `?v=` number `make` bumps once per commit.
+
 ## Themes
 
 The dice are the same in every theme. Settings shows them in two rows, Dark and Light, so each pair lines up.
@@ -56,8 +58,10 @@ The dice are the same in every theme. Settings shows them in two rows, Dark and 
 - **Starlight**: a night sky with twinkling stars, the odd shooting star and a soft aurora, glassy panels, soft rounded headings, and an indigo felt table.
   - The moon shows tonight's real phase, worked out from the device's clock. It's painted from a NASA photo, and its glare washes out nearby stars as it fills out.
   - Hover over the moon (or tap it on a phone) to see the phase's name.
+  - Tap the title and its glow brightens for a moment, then settles back.
   - With reduced motion turned on in the system settings, the sky keeps still.
 - **Doodle**: a child's sketchpad, with crayon drawings, a spiral binding, and the game drawn on by hand.
+  - Tap the smiley next to the title and it hops and spins.
 
 ## On a phone
 
@@ -121,6 +125,7 @@ The sounds are MP3s in `sounds/`, played with Web Audio (`js/sound.js`). `sounds
 | `six-kind.mp3` | six of a kind |
 | `game-over.mp3` | the results screen |
 | `twinkle-1.mp3` … `twinkle-3.mp3` | an easter egg: clicking the Starlight moon on a computer |
+| `shake-1.mp3` … `shake-3.mp3` | tapping the die in the title, which gives it a shake |
 
 - Browsers only allow sound after the first tap or key press on the page (Safari and iPhones always; Chrome often allows it straight away on a site you've played before).
 - Phones can lose sound after being in the background or interrupted by a call; the game swaps in a fresh audio player when that happens, without slowing your next tap.

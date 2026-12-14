@@ -14,6 +14,7 @@ Usage (download the two zips first; they are not kept in the repo):
     python tools/build-sounds.py --synth-only    # just the synthesized sounds, no zips needed
     python tools/build-sounds.py --synth-only straight six-kind    # or only some of them
     python tools/build-sounds.py --bundle        # only rebuild sounds.js from the MP3s
+    python tools/build-sounds.py --shake kenney_casino-audio.zip   # only the logo's shakes
 
 Needs ffmpeg on PATH (except --bundle). Otherwise standard library only.
 
@@ -23,6 +24,7 @@ What it makes:
                              hit on the table lands LEAD seconds in, when the dice
                              touch down in the on-screen animation.
   pass.mp3                   dice scooped up off the table, with the top end eased.
+  shake-1.mp3 ... -3.mp3     dice shaken in a cupped hand, for tapping the title's die.
   bust.mp3                   a short, dull "thunk-bwomp".
   pointers.mp3               a bright half-second chime for "All pointers!".
   three-kind.mp3             a soft two-note chime for three (or more) 2s to 6s.
@@ -143,6 +145,46 @@ def build_pass(grab, dst):
     run(['-i', tmp, '-af', 'volume=%.2fdB' % gain] + MP3 + [dst])
     shutil.rmtree(os.path.dirname(tmp), ignore_errors=True)
     print('pass: %.2fs dice grab, top end eased, gain %+.1f dB' % (length, gain))
+
+
+def build_shake(src, n, dst):
+    # Dice shaken in a cupped hand, for tapping the die in the title. The recordings rattle on
+    # for about 1.5 s; the title's die wobbles for about half that, so each is cut to SHAKE_LEN
+    # from where the rattle starts, with a soft fade out. Mono (it's a small sound) and a little
+    # quieter than the game's own sounds, since it's only a bit of fun.
+    tmp_dir = tempfile.mkdtemp()
+    full = os.path.join(tmp_dir, 'full.wav')
+    run(['-i', src, '-ac', '1', full])
+    s = decode_mono(full)
+    env = envelope(s)
+    loud = max(env) if env else 0.0
+    onset = next((i for i, v in enumerate(env) if v > loud * 0.3), 0) * WIN
+    start = max(0.0, onset - 0.02)
+    filters = [
+        'atrim=start=%.3f:duration=%.3f' % (start, SHAKE_LEN), 'asetpts=PTS-STARTPTS',
+        'highshelf=f=5000:g=-4',
+        'afade=t=in:d=0.01',
+        'afade=t=out:st=%.3f:d=0.15' % (SHAKE_LEN - 0.15),
+    ]
+    tmp = os.path.join(tmp_dir, 'shake.wav')
+    run(['-i', full, '-af', ','.join(filters), tmp])
+    s = decode_mono(tmp)
+    rms = math.sqrt(sum(x * x for x in s) / len(s))
+    peak = max(abs(x) for x in s)
+    gain = min(-26.0 - db(rms), -4.0 - db(peak))
+    run(['-i', tmp, '-af', 'volume=%.2fdB' % gain, '-ac', '1'] + MP3 + [dst])
+    shutil.rmtree(tmp_dir, ignore_errors=True)
+    print('shake-%d: %.2fs from %.2fs, mono, gain %+.1f dB' % (n, SHAKE_LEN, start, gain))
+
+
+SHAKE_LEN = 0.6      # seconds of each shake kept (the title die wobbles about this long)
+SHAKES = ['Audio/dice-shake-%d.ogg' % n for n in range(1, 4)]
+
+
+def build_shakes(kenney_zip, work):
+    extract(kenney_zip, SHAKES, work)
+    for n in range(1, 4):
+        build_shake(os.path.join(work, 'dice-shake-%d.ogg' % n), n, os.path.join(OUT, 'shake-%d.mp3' % n))
 
 
 def build_bust(dst):
@@ -335,7 +377,7 @@ def write_mp3(samples, dst, peak_level, fade):
     shutil.rmtree(os.path.dirname(tmp), ignore_errors=True)
 
 
-BUNDLE_NAMES = ['roll-%d' % n for n in range(1, 7)] + ['pass'] + [name for name, _ in SYNTHS]
+BUNDLE_NAMES = ['roll-%d' % n for n in range(1, 7)] + ['pass'] + ['shake-%d' % n for n in range(1, 4)] + [name for name, _ in SYNTHS]
 
 
 def write_bundle():
@@ -378,6 +420,14 @@ def main(argv):
                 fn(os.path.join(OUT, name + '.mp3'))
         write_bundle()
         return
+    if len(argv) == 2 and argv[0] == '--shake':   # only the title die's shakes, from the Kenney pack
+        work = tempfile.mkdtemp(prefix='tenk-sounds-')
+        try:
+            build_shakes(argv[1], work)
+            write_bundle()
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+        return
     if len(argv) != 2:
         sys.exit(__doc__)
     rolling_zip, kenney_zip = argv
@@ -389,6 +439,7 @@ def main(argv):
         for n in range(1, 7):
             build_roll(os.path.join(work, 'Roll %dd6.wav' % n), n, os.path.join(OUT, 'roll-%d.mp3' % n))
         build_pass(os.path.join(work, 'dice-grab-1.ogg'), os.path.join(OUT, 'pass.mp3'))
+        build_shakes(kenney_zip, work)
         build_synths()
         write_bundle()
     finally:

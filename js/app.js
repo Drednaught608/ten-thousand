@@ -1446,6 +1446,20 @@
     });
   }
 
+  /**
+   * The game's version, shown small at the bottom of Settings ("v36"), so you can tell which one
+   * a phone or the installed app is running. It's the number on the scripts' ?v= links, which
+   * make bumps once per commit (tools/bump-version.py), so it's always the current one.
+   */
+  function showVersion() {
+    var el = $('app-version');
+    var script = document.querySelector('script[src*="js/app.js"]');
+    var m = script && /[?&]v=(\d+)/.exec(script.getAttribute('src'));
+    el.textContent = m ? 'v' + m[1] : '';
+    el.title = m ? 'Version ' + m[1] : '';
+    el.hidden = !m;
+  }
+
   function openSettings() {
     renderSettings();
     closeDialogs();
@@ -1565,6 +1579,54 @@
     }, { passive: false });
   }
 
+  /**
+   * Tapping or clicking the die in the title gives it a shake: it wobbles for a moment and
+   * rattles (one of three dice-shake sounds, never the same one twice running). Just for fun.
+   * With reduced motion turned on, only the rattle.
+   */
+  var lastShake = -1;
+  function bindTitleDie() {
+    var die = document.querySelector('.brand-die');
+    if (!die) return;
+    die.addEventListener('click', function () {
+      lastShake = lastShake < 0 ? Math.floor(Math.random() * 3)
+                                : (lastShake + 1 + Math.floor(Math.random() * 2)) % 3;   // one of the other two
+      Sound.play('shake-' + (lastShake + 1));
+      die.classList.remove('shaking');
+      void die.offsetWidth;                  // start the wobble again if it's still going
+      die.classList.add('shaking');
+    });
+    die.addEventListener('animationend', function () { die.classList.remove('shaking'); });
+
+    // Starlight: tapping the title brightens its glow for a moment (css: .glowing).
+    // Doodle: tapping the smiley after the title makes it hop and spin (css: .hopping).
+    // A tap while either is still playing is ignored, so it always plays through once.
+    var title = document.querySelector('.brand h1');
+    if (!title) return;
+    title.addEventListener('click', function (e) {
+      var theme = document.documentElement.getAttribute('data-theme');
+      if (theme === 'starlight') {
+        if (!title.classList.contains('glowing')) title.classList.add('glowing');
+      } else if (theme === 'doodle' && pastTitleText(title, e.clientX)) {
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        if (!title.classList.contains('hopping')) title.classList.add('hopping');
+      }
+    });
+    title.addEventListener('animationend', function (e) {
+      if (e.target !== title) return;
+      if (e.animationName === 'title-glow-text') title.classList.remove('glowing');
+      if (e.animationName === 'smiley-hop') title.classList.remove('hopping');
+    });
+  }
+
+  /** Whether a click at x is past the end of the title's words, i.e. on Doodle's smiley (drawn after them). */
+  function pastTitleText(title, x) {
+    var range = document.createRange();
+    range.selectNodeContents(title);
+    var rects = range.getClientRects();
+    return rects.length > 0 && x > rects[rects.length - 1].right;
+  }
+
   /** Open a popup with its heading focused (some browsers ignore autofocus on a heading). */
   function showDialog(d) {
     d.showModal();
@@ -1575,6 +1637,8 @@
   function bind() {
     quietDialogFocus();
     holdPopupsStill();
+    showVersion();
+    bindTitleDie();
     $('btn-roll').addEventListener('click', onRoll);
     $('btn-bank').addEventListener('click', onBank);
     $('btn-roll').addEventListener('pointerdown', notePressDown);

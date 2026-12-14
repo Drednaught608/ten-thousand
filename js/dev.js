@@ -36,7 +36,7 @@
   ];
   var SOUNDS = ['roll-1', 'roll-2', 'roll-3', 'roll-4', 'roll-5', 'roll-6', 'pass', 'bust',
                 'pointers', 'three-kind', 'three-ones', 'straight', 'six-kind', 'game-over',
-                'twinkle-1', 'twinkle-2', 'twinkle-3'];
+                'twinkle-1', 'twinkle-2', 'twinkle-3', 'shake-1', 'shake-2', 'shake-3'];
 
   var faces = [0, 0, 0, 0, 0, 0];   // 0 = random
   var every = false;                // keep using these faces for every roll

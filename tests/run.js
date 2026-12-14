@@ -664,6 +664,7 @@ function soundPage({ strict, muted, stored, touch }) {
   eq('a moon twinkle plays', p.started.length, before + 1);
   const bundle = fs.readFileSync(path.join(__dirname, '..', 'sounds', 'sounds.js'), 'utf8');
   eq('all three twinkles are bundled', ['twinkle-1', 'twinkle-2', 'twinkle-3'].map(n => bundle.includes("'" + n + "': '")), [true, true, true]);
+  eq('all three title-die shakes are bundled', ['shake-1', 'shake-2', 'shake-3'].map(n => bundle.includes("'" + n + "': '")), [true, true, true]);
 
   // ---------------------------------------------------------------- sound going quiet on phones
   section = 'sound recovery';

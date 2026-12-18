@@ -183,13 +183,14 @@
   }
 
   /*
-   * The screen's real height. On a phone the game is exactly one screen tall, the dice table
-   * stretching to fill whatever room is left (css: --app-height), so it has to be right. CSS's
-   * own screen height (100vh, 100dvh) can be wrong in the installed iPhone app: drawn under the
-   * status bar (the dark themes' "black-translucent" mode), iOS can report the screen short by
-   * the status bar's height, typically on the first launch after it's added to the home screen,
-   * leaving an empty strip under the game. So it's measured here instead, and measured again
-   * whenever it could change (resizing, turning, coming back to the app, switching themes).
+   * The screen's real height. On a phone or tablet the game is exactly one screen tall, the dice
+   * table stretching to fill whatever room is left (css: --app-height), so it has to be right.
+   * CSS's own screen height (100vh, 100dvh) can be wrong in the installed iPhone or iPad app:
+   * drawn under the status bar (the dark themes' "black-translucent" mode), iOS can report the
+   * screen short by the status bar's height, typically on the first launch after it's added to
+   * the home screen, leaving an empty strip under the game (or on an iPad, a page that scrolls by
+   * that much). So it's measured here instead, and measured again whenever it could change
+   * (resizing, turning, coming back to the app, switching themes).
    */
   var appHeight = 0, insetProbe = null;
 
@@ -206,13 +207,15 @@
 
   function screenHeight() {
     var h = window.innerHeight;
-    // Only the installed iPhone app (navigator.standalone is Apple's) in translucent mode,
-    // upright: there the page covers the whole screen, so the screen's height is the page's.
-    // When the reported height is short by about the status bar's height, use the screen's.
-    if (window.navigator.standalone === true && window.innerWidth < h && window.screen) {
+    // Only the installed iPhone or iPad app (navigator.standalone is Apple's) in translucent
+    // mode: there the page covers the whole screen, so the screen's height is the page's. When
+    // the reported height is short by about the status bar's height, use the screen's. iOS gives
+    // the screen's size as if it were upright, so turned sideways its height is the short side.
+    if (window.navigator.standalone === true && window.screen) {
       var meta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
       if (meta && meta.getAttribute('content') === 'black-translucent') {
-        var full = window.screen.height, top = safeTop();
+        var sw = window.screen.width, sh = window.screen.height;
+        var full = window.innerWidth < h ? Math.max(sw, sh) : Math.min(sw, sh), top = safeTop();
         if (full > h && top > 0 && full - h <= top + 2) h = full;
       }
     }
@@ -482,6 +485,7 @@
   function renderControls() {
     var roll = $('btn-roll'), bank = $('btn-bank'), hint = $('hint');
     hint.textContent = '';
+    hint.classList.remove('help-hint');
     if (!state) {
       roll.textContent = 'New game';
       roll.disabled = false;
@@ -529,6 +533,7 @@
 
     if (human && t.phase === 'rolled' && !info.ok && info.reason) {
       hint.textContent = info.reason;
+      hint.classList.toggle('help-hint', !!info.entry);   // the opening-minimum reminder: help text (css)
     }
   }
 
@@ -831,14 +836,6 @@
   // Names for computer players: one each for the most there can be (six). Picks avoid names
   // already used in the other boxes.
   var CPU_NAMES = ['Earl', 'Rick', 'June', 'Opal', 'Gus', 'Edna'];
-  // The longer list earlier versions picked from. A saved setup can still hold one of these;
-  // it's recognised as a made-up name (not one someone typed), so it goes back to being a hint
-  // and is swapped for one of the names above.
-  var OLD_CPU_NAMES = [
-    'Ada', 'Bea', 'Bruno', 'Cleo', 'Clyde', 'Dot', 'Faye', 'Floyd', 'Gwen', 'Hank', 'Hazel',
-    'Ike', 'Ivy', 'Kit', 'Lola', 'Lou', 'Mabel', 'Milo', 'Moe', 'Ned', 'Nell', 'Otis', 'Pip',
-    'Quinn', 'Rita', 'Rosie', 'Ruby', 'Sal', 'Stan', 'Tess', 'Vera', 'Vern', 'Walt', 'Wren', 'Zeke'
-  ];
 
   /**
    * Default name for the n-th of `total` people (players who aren't computers, named or not):
@@ -863,17 +860,18 @@
   }
 
   /**
-   * A name the game made up rather than one someone typed: "Player 2", a computer's pooled
-   * name, or in dev mode "Dev 2". Those go back to being hints in an empty box next time.
+   * A name the game made up rather than one someone typed: "Player 2", in dev mode "Dev 2", or
+   * for a computer, a name from its pool. Those go back to being hints in an empty box next time.
+   * A person's name is only made up if it's one of the "Player" defaults: the computer pools are
+   * ordinary names (June, Ruby...), and a person really called June keeps their name.
    */
-  function isDefaultName(name) {
+  function isDefaultName(name, cpu) {
     var n = String(name || '').trim();
     if (!n) return true;
     // "Computer" / "You" were the defaults in earlier versions; treat saved ones as defaults too.
     if (/^player( \d+)?$/i.test(n) || /^computer( \d+)?$/i.test(n) || /^you$/i.test(n)) return true;
     if (Store.devMode && /^dev( \d+)?$/i.test(n)) return true;
-    var lower = n.toLowerCase();
-    return isPoolName(n) || OLD_CPU_NAMES.some(function (c) { return c.toLowerCase() === lower; });
+    return !!cpu && isPoolName(n);
   }
 
   function defaultSetup() {
@@ -930,7 +928,7 @@
       var p = players[r] || { cpu: r > 0 };
       var name = String(p.name || '').trim();
       rows.push({
-        typed: p.typed != null ? p.typed : (isDefaultName(name) ? '' : name),
+        typed: p.typed != null ? p.typed : (isDefaultName(name, p.cpu) ? '' : name),
         cpu: !!p.cpu,
         hint: p.hint || (p.cpu && isPoolName(name) ? name : '')
       });
@@ -1414,9 +1412,10 @@
 
   /*
    * Help text, which can be hidden in Settings once you know the game: the line of keyboard
-   * shortcuts under the Roll and Bank buttons (wider screens only: phones have no keys to press)
-   * and "Dice you set aside appear here." in the empty Set Aside tray. index.html applies it
-   * before the page shows, so neither flashes in and out.
+   * shortcuts under the Roll and Bank buttons (wider screens only: phones have no keys to press),
+   * "Dice you set aside appear here." in the empty Set Aside tray, and the reminder under the
+   * buttons of how much you need to get on the board. index.html applies it before the page
+   * shows, so none of them flash in and out.
    */
   function helpShown() {
     var prefs = Store.loadPrefs();

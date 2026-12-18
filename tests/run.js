@@ -132,6 +132,16 @@ describe('keeping dice', () => {
   eq('fresh six', [i2.freshSix, i2.allPointers, i2.bust], [true, false, true]);
 });
 
+describe('bank reasons', () => {
+  const st = G.create({ players: [{ name: 'A' }], target: 10000, entry: 750 });
+  G.roll(st, rngOf([1, 2, 3, 4, 6, 6]));
+  const short = G.bankInfo(st);
+  eq('under the opening minimum: a reminder, marked as help text', [short.ok, short.entry, /750/.test(short.reason)], [false, true, true]);
+  G.setSelection(st, [1]);
+  const bad = G.bankInfo(st);
+  eq('dice that don\'t score: a warning, never hidden', [bad.ok, !!bad.entry, bad.reason.length > 0], [false, false, true]);
+});
+
 // ---------------------------------------------------------------- selecting dice
 
 describe('group selection', () => {

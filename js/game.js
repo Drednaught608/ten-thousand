@@ -236,7 +236,8 @@
     }
     var total = t.points + sel.score;
     if (!p.onBoard && total < st.entry) {
-      return { ok: false, total: total, reason: 'You need ' + fmt(st.entry) + ' in a single turn to get on the board.' };
+      // entry: this reason is only a reminder of the opening minimum (help text can hide it).
+      return { ok: false, total: total, reason: 'You need ' + fmt(st.entry) + ' in a single turn to get on the board.', entry: true };
     }
     return { ok: true, total: total, reason: '' };
   }

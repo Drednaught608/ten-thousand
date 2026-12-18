@@ -45,7 +45,7 @@ All settings are remembered and apply straight away:
 - **Theme** (see below).
 - **Volume:** a slider for any level, with a mute button. Changing it plays a short sound at the new level.
 - **Computer speed:** Relaxed, Normal or Fast.
-- **Help text:** show or hide the keyboard shortcuts line and the "Dice you set aside appear here" note.
+- **Help text:** show or hide the keyboard shortcuts line, the "Dice you set aside appear here" note, and the reminder of how much you need to get on the board.
 
 The game's version ("v37") shows small in the bottom corner of Settings, so you can check which one a phone or the installed app is running. It's the `?v=` number `make` bumps once per commit.
 
@@ -66,6 +66,7 @@ The dice are the same in every theme. Settings shows them in two rows, Dark and 
 ## On a phone
 
 - The game fits one screen with no scrolling. The scoreboard becomes a row along the bottom, and **Scoring** and **Game log** move to the ☰ menu.
+- Tablets fit one screen too, keeping the side panels: the dice table resizes to fit, and the scoreboard and game log scroll inside their panels if needed.
 - Served over https (as on GitHub Pages), it can be added to the home screen, where it opens full-screen and works offline:
   - **iPhone / iPad (Safari):** Share → **Add to Home Screen**.
   - **Android (Chrome):** menu → **Add to Home screen** or **Install app**.
